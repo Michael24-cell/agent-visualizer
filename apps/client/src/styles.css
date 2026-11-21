@@ -7573,3 +7573,31 @@ button.change-title:hover {
 .undo-note.muted {
   color: var(--text-muted);
 }
+
+/* Spend: the project's running total, and each task's in its pane. */
+.ws-spend {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  margin: -2px 10px 10px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+.ws-spend span:last-child {
+  color: var(--text-secondary);
+}
+.pane-spend {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pane-spend.is-near {
+  border-color: var(--warning);
+  color: var(--warning);
+}

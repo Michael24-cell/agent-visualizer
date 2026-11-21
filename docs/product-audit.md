@@ -42,9 +42,9 @@ vocabulary, or what happened in earlier sessions.
 6. **You have to watch it.** No sound, no tab title change, no
    notification when an agent needs approval or finishes. `Refresh` is
    still a button.
-7. **Money is recorded but invisible while it is being spent.** Tokens
+7. ~~**Money is recorded but invisible while it is being spent.** Tokens
    and list price exist per task (Review → Sessions); nothing shows a
-   running total, a budget, or "this will use your plan".
+   running total, a budget, or "this will use your plan".~~ _Partly fixed 2026-11-20: each pane shows what its task has used (against the limit, amber past 80%); the sidebar shows the project total, Planner included; a per-task limit stops a task when it reaches it._
 8. **Six documents in a sidebar.** The right panel is still a drawer you
    open, not a panel that follows the work (see `surface-audit.md`).
 9. **Dense, small, dark-only.** 11–13px text throughout, no light theme,
@@ -106,6 +106,13 @@ Steps 3 and 4's dead ends are fixed. Steps 1, 2, 5 and 6 are the work.
    on approval, is the real fix.
 7. **No budget or stop conditions.** A run can spend until `maxTurns`.
    A per-task and per-project ceiling, in dollars or plan percentage.
+   _Started 2026-11-20:_ per-task limit in dollars at list price (sidebar
+   → Limit), enforced on every usage report; the turn that crosses it is
+   kept and the run is stopped. Not yet: a per-project ceiling, a warning
+   before the limit, cache-aware pricing (cached input is counted at the
+   full input rate, so Claude runs read high), a cost estimate before a
+   plan is approved, and anything for ChatGPT-plan or outside-tool work,
+   which Harness cannot price.
 8. **Model choice is by lane, not by task.** The triage design from the
    last discussion — a cheap call that predicts tools and difficulty,
    recorded against what happened — is specified and not built.

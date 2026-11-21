@@ -57,6 +57,12 @@ export const TRUST_POLICIES: Readonly<
   },
 };
 
+export const SPEND_LIMIT_MAX_USD = 1_000;
+export const SpendLimitUsdSchema = z
+  .number()
+  .positive()
+  .max(SPEND_LIMIT_MAX_USD);
+
 export const ProjectSchema = z.strictObject({
   id: ProjectIdSchema,
   name: z.string().min(1).max(120),
@@ -67,6 +73,9 @@ export const ProjectSchema = z.strictObject({
   trust: TrustPolicySchema.optional(),
   // Set while the project is archived: kept, but out of the main list.
   archivedAt: z.iso.datetime().optional(),
+  // A task that reaches this much at list price is stopped. Absent: no
+  // limit. Only priced models count; plan and local work has no price.
+  spendLimit: z.strictObject({ perTaskUsd: SpendLimitUsdSchema }).optional(),
 });
 
 // ---------------------------------------------------------------------------

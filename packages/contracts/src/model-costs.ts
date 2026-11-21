@@ -173,3 +173,111 @@ export function formatRate(rate: ModelRate): string {
       : `$${Number.isInteger(value) ? value : value.toFixed(2)}`;
   return `${n(rate.input)} / ${n(rate.output)} per M`;
 }
+
+// --- Spend: what work used, added up --------------------------------------
+
+export interface UsageTotals {
+  readonly provider: RateProvider;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+}
+
+// Tokens are split by how they are paid for: priced (in dollars at list
+// price), on the ChatGPT plan, on this machine, or on a model the table
+// does not know (shown as unknown, never as $0).
+export interface Spend {
+  readonly usd: number;
+  readonly tokens: number;
+  readonly planTokens: number;
+  readonly localTokens: number;
+  readonly unpricedTokens: number;
+}
+
+export const NO_SPEND: Spend = {
+  usd: 0,
+  tokens: 0,
+  planTokens: 0,
+  localTokens: 0,
+  unpricedTokens: 0,
+};
+
+export function spendOf(
+  usage: Readonly<Record<string, UsageTotals>> | undefined,
+): Spend {
+  let spend = NO_SPEND;
+  for (const [modelId, totals] of Object.entries(usage ?? {})) {
+    const tokens = totals.inputTokens + totals.outputTokens;
+    const usd =
+      totals.provider === 'chatgpt' || totals.provider === 'local'
+        ? 0
+        : costOf(totals, modelId, totals.provider);
+    spend = addSpend(spend, {
+      usd: usd ?? 0,
+      tokens,
+      planTokens: totals.provider === 'chatgpt' ? tokens : 0,
+      localTokens: totals.provider === 'local' ? tokens : 0,
+      unpricedTokens: usd === undefined ? tokens : 0,
+    });
+  }
+  return spend;
+}
+
+export function addSpend(a: Spend, b: Spend): Spend {
+  return {
+    usd: a.usd + b.usd,
+    tokens: a.tokens + b.tokens,
+    planTokens: a.planTokens + b.planTokens,
+    localTokens: a.localTokens + b.localTokens,
+    unpricedTokens: a.unpricedTokens + b.unpricedTokens,
+  };
+}
+
+// 950, 12k, 1.4M.
+export function formatTokens(count: number): string {
+  if (count < 1_000) return String(count);
+  if (count < 1_000_000) {
+    return `${count < 10_000 ? (count / 1_000).toFixed(1).replace(/\.0$/, '') : Math.round(count / 1_000)}k`;
+  }
+  return `${(count / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+}
+
+// One short line: "$0.42 · 120k tokens", "80k tokens on your ChatGPT
+// plan", "18k tokens on this machine". Parts are joined when work mixed
+// several kinds.
+export function describeSpend(spend: Spend): string {
+  if (spend.tokens === 0) return 'Nothing used yet';
+  const priced =
+    spend.tokens - spend.planTokens - spend.localTokens - spend.unpricedTokens;
+  const parts: string[] = [];
+  if (priced > 0) parts.push(`${formatUsd(spend.usd)} at list price`);
+  if (spend.planTokens) {
+    parts.push(`${formatTokens(spend.planTokens)} tokens on your ChatGPT plan`);
+  }
+  if (spend.localTokens) {
+    parts.push(`${formatTokens(spend.localTokens)} tokens on this machine`);
+  }
+  if (spend.unpricedTokens) {
+    parts.push(`${formatTokens(spend.unpricedTokens)} tokens, price unknown`);
+  }
+  if (parts.length > 1) {
+    return `${parts.join(' · ')} · ${formatTokens(spend.tokens)} tokens in all`;
+  }
+  return priced > 0
+    ? `${parts[0]} · ${formatTokens(spend.tokens)} tokens`
+    : parts[0]!;
+}
+
+// A project's spend: every task, plus the Planner's own calls.
+export function projectSpend(projection: {
+  readonly tasks: Readonly<
+    Record<string, { readonly usage?: Record<string, UsageTotals> | undefined }>
+  >;
+  readonly plannerUsage?: Record<string, UsageTotals> | undefined;
+}): { readonly total: Spend; readonly tasks: Spend; readonly planner: Spend } {
+  const tasks = Object.values(projection.tasks).reduce(
+    (sum, task) => addSpend(sum, spendOf(task.usage)),
+    NO_SPEND,
+  );
+  const planner = spendOf(projection.plannerUsage);
+  return { total: addSpend(tasks, planner), tasks, planner };
+}

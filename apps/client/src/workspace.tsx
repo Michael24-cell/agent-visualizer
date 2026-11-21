@@ -11,12 +11,16 @@ import {
   createAgent,
   editPlanSection,
   listProjects,
+  setSpendLimit,
   setTrust,
 } from './api';
 import {
   PLAN_SECTIONS,
   TRUST_POLICIES,
   TrustPolicySchema,
+  describeSpend,
+  formatUsd,
+  projectSpend,
   projectTrust,
   type MessageContext,
   type PlanSectionId,
@@ -418,6 +422,14 @@ export function Workspace({
               ))}
             </select>
           </label>
+          <SpendControl
+            project={project}
+            onSaved={(result, note) => {
+              updateProject(result);
+              onNotice(note);
+            }}
+            onError={onError}
+          />
           <h2 className="ws-side-title">Conversations</h2>
           <ul className="ws-list">
             {targets.map((target) => {
@@ -613,4 +625,89 @@ function outsideNote(
     : agent.work === 'waiting'
       ? `Waiting · for ${outside.client}`
       : `Ready for ${outside.client}`;
+}
+
+// Per-task limits the menu offers, in dollars at list price.
+const SPEND_LIMITS = [0.5, 1, 2, 5, 10, 25] as const;
+
+// What this project has used so far, and the per-task limit. The limit
+// stops a task once its list-price spend reaches it; plan and local work
+// has no price, so it is not limited.
+function SpendControl({
+  project,
+  onSaved,
+  onError,
+}: {
+  project: ProjectResponse;
+  onSaved: (next: ProjectResponse, note: string) => void;
+  onError: (message: string) => void;
+}) {
+  const limit = project.projection.project.spendLimit?.perTaskUsd;
+  const spend = projectSpend(project.projection);
+  const onPlan =
+    project.runtime.mode === 'live' && project.runtime.provider === 'chatgpt';
+  const choices: number[] =
+    limit === undefined || SPEND_LIMITS.includes(limit as never)
+      ? [...SPEND_LIMITS]
+      : [...SPEND_LIMITS, limit].sort((a, b) => a - b);
+  const plannerPart =
+    spend.planner.tokens > 0
+      ? ` The Planner's part: ${describeSpend(spend.planner)}.`
+      : '';
+  return (
+    <>
+      <label
+        className="ws-trust"
+        title={
+          onPlan
+            ? 'Work on your ChatGPT plan has no per-token price, so the limit does not stop it.'
+            : 'A task is stopped once it has used this much at list price. What it produced is kept. Local models have no price and are not limited.'
+        }
+      >
+        <span>Limit</span>
+        <select
+          value={limit === undefined ? '' : String(limit)}
+          aria-label="Most one task may spend before it is stopped"
+          onChange={(event) => {
+            const next =
+              event.target.value === '' ? null : Number(event.target.value);
+            void setSpendLimit(
+              project.projection.projectId,
+              project.projection.lastSequence,
+              next,
+            )
+              .then((result) =>
+                onSaved(
+                  result.project,
+                  next === null
+                    ? 'No spending limit.'
+                    : `Each task stops at ${formatUsd(next)}.`,
+                ),
+              )
+              .catch((error: unknown) =>
+                onError(
+                  error instanceof Error
+                    ? error.message
+                    : 'The limit was not saved.',
+                ),
+              );
+          }}
+        >
+          <option value="">No limit</option>
+          {choices.map((amount) => (
+            <option key={amount} value={String(amount)}>
+              {formatUsd(amount)} per task
+            </option>
+          ))}
+        </select>
+      </label>
+      <p
+        className="ws-spend"
+        title={`Every model call Harness made in this project, agents and Planner.${plannerPart} List price: no cache or plan discounts. Work done by an outside tool (Claude Code, Codex…) is billed by that tool and not counted here.`}
+      >
+        <span>Used</span>
+        <span>{describeSpend(spend.total)}</span>
+      </p>
+    </>
+  );
 }

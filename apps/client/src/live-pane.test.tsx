@@ -254,6 +254,52 @@ describe('live pane', () => {
     );
   });
 
+  it('shows what the running task has used, against the limit', () => {
+    const working = project('working');
+    const task = working.projection.tasks['task_1']!;
+    const withSpend = ProjectResponseSchema.parse({
+      ...working,
+      projection: {
+        ...working.projection,
+        project: {
+          ...working.projection.project,
+          spendLimit: { perTaskUsd: 1 },
+        },
+        tasks: {
+          task_1: {
+            ...task,
+            // 400k in on Sonnet 5 at $2 per M = $0.80: past 80% of $1.
+            usage: {
+              'claude-sonnet-5': {
+                provider: 'anthropic',
+                inputTokens: 400_000,
+                outputTokens: 0,
+                turns: 3,
+              },
+            },
+          },
+        },
+      },
+    });
+    vi.mocked(readMessages).mockResolvedValue(
+      page({ messages: [], newerCursor: 0 }),
+    );
+    render(
+      <LivePane
+        project={withSpend}
+        target={liveTargets(withSpend).find((t) => t.kind === 'agent')!}
+        canClose={false}
+        onProject={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    const chip = screen.getByText('$0.800 of $1.00');
+    expect(chip.className).toContain('is-near');
+    expect(chip.getAttribute('title')).toBe(
+      'This task so far: $0.800 at list price · 400k tokens. It stops at $1.00.',
+    );
+  });
+
   it('offers Stop only while the agent is working and sends the agent sequence', async () => {
     const working = project('working');
     const target = liveTargets(working).find((t) => t.kind === 'agent')!;

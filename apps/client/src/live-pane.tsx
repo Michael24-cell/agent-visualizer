@@ -11,6 +11,10 @@ import {
   AgentModelSchema,
   TOOL_POLICIES,
   agentModel,
+  describeSpend,
+  formatTokens,
+  formatUsd,
+  spendOf,
   type Activity,
   type Agent,
   type AgentModel,
@@ -862,6 +866,13 @@ export function LivePane({
       : undefined;
   const canStop =
     work !== undefined && ['waiting', 'working', 'needs_you'].includes(work);
+  // What the current task has used, against the project's limit.
+  const taskSpend = currentTask?.usage ? spendOf(currentTask.usage) : undefined;
+  const spendLimit = project.projection.project.spendLimit?.perTaskUsd;
+  const nearLimit =
+    spendLimit !== undefined &&
+    taskSpend !== undefined &&
+    taskSpend.usd >= spendLimit * 0.8;
   // Done by an agent tool outside the harness, through the MCP server.
   const outside =
     canStop && currentTask?.outside ? currentTask.outside : undefined;
@@ -1005,6 +1016,22 @@ export function LivePane({
             {outside.takenAt
               ? `With ${outside.client}`
               : `Ready for ${outside.client}`}
+          </span>
+        ) : null}
+        {taskSpend && taskSpend.tokens > 0 ? (
+          <span
+            className={`pane-spend${nearLimit ? ' is-near' : ''}`}
+            title={`This task so far: ${describeSpend(taskSpend)}.${
+              spendLimit !== undefined
+                ? ` It stops at ${formatUsd(spendLimit)}.`
+                : ''
+            }`}
+          >
+            {taskSpend.usd > 0
+              ? `${formatUsd(taskSpend.usd)}${
+                  spendLimit !== undefined ? ` of ${formatUsd(spendLimit)}` : ''
+                }`
+              : `${formatTokens(taskSpend.tokens)} tokens`}
           </span>
         ) : null}
         {work ? (

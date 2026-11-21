@@ -286,6 +286,26 @@ export async function setTrust(
   );
 }
 
+// null removes the limit.
+export async function setSpendLimit(
+  projectId: string,
+  expectedSequence: number,
+  perTaskUsd: number | null,
+): Promise<CommandResponse> {
+  return CommandResponseSchema.parse(
+    await (
+      await request(`/api/projects/${projectId}/spend-limit`, {
+        method: 'POST',
+        body: JSON.stringify({
+          commandId: crypto.randomUUID(),
+          expectedSequence,
+          perTaskUsd,
+        }),
+      })
+    ).json(),
+  );
+}
+
 export async function renameAgent(
   projectId: string,
   agentId: string,

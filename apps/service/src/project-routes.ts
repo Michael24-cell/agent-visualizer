@@ -36,6 +36,7 @@ import {
   TakeTaskCommandSchema,
   ReportTaskCommandSchema,
   UndoTaskCommandSchema,
+  SetSpendLimitCommandSchema,
   TaskIdSchema,
   SetTrustCommandSchema,
   SetAgentModelCommandSchema,
@@ -703,6 +704,22 @@ export function registerProjectRoutes(
       );
       if (!result.ok) return reply.code(result.status).send(result.body);
       return { ...result.value.response, undo: result.value.result };
+    },
+  );
+
+  service.post(
+    '/api/projects/:projectId/spend-limit',
+    async (request, reply) => {
+      const params = ProjectParams.safeParse(request.params);
+      const command = SetSpendLimitCommandSchema.safeParse(request.body);
+      if (!params.success || !command.success) {
+        return reply.code(400).send(invalid('spending limit'));
+      }
+      const result = handle(() =>
+        projects.setSpendLimit(params.data.projectId, command.data),
+      );
+      if (!result.ok) return reply.code(result.status).send(result.body);
+      return result.value;
     },
   );
 

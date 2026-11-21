@@ -22,6 +22,7 @@ import {
   ProjectSchema,
   ProposalSchema,
   ThreadSchema,
+  TokenTotalsSchema,
 } from './project.js';
 
 // Everything the service knows about a project, rebuilt from its event
@@ -42,6 +43,8 @@ export const ProjectProjectionSchema = z.strictObject({
   checks: z.record(z.string(), CheckSchema),
   outputs: z.record(z.string(), OutputSchema),
   activities: z.record(z.string(), ActivitySchema),
+  // What the Planner's own model calls used, by model id.
+  plannerUsage: z.record(z.string(), TokenTotalsSchema).optional(),
   lastSequence: z.number().int().positive(),
   lastEventId: EventIdSchema,
   appliedEventIds: z.array(EventIdSchema),

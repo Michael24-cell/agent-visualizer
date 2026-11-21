@@ -388,6 +388,40 @@ export function applyProjectEvent(
       break;
     }
 
+    case 'project.spend_limit_changed': {
+      const limit = event.payload.perTaskUsd;
+      if ((next.project.spendLimit?.perTaskUsd ?? null) === limit) {
+        throw new ProjectionError(
+          'invalid_payload',
+          limit === null
+            ? 'There is no spending limit to remove.'
+            : `The limit is already ${limit} dollars per task.`,
+        );
+      }
+      const project = { ...next.project };
+      delete project.spendLimit;
+      next.project =
+        limit === null
+          ? project
+          : { ...project, spendLimit: { perTaskUsd: limit } };
+      break;
+    }
+
+    case 'planner.usage_reported': {
+      const { modelId, provider, inputTokens, outputTokens } = event.payload;
+      const before = next.plannerUsage?.[modelId];
+      next.plannerUsage = {
+        ...next.plannerUsage,
+        [modelId]: {
+          provider,
+          inputTokens: (before?.inputTokens ?? 0) + inputTokens,
+          outputTokens: (before?.outputTokens ?? 0) + outputTokens,
+          turns: (before?.turns ?? 0) + 1,
+        },
+      };
+      break;
+    }
+
     case 'project.trust_changed': {
       if ((next.project.trust ?? 'ask') === event.payload.trust) {
         throw new ProjectionError(

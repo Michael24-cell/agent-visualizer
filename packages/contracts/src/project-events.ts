@@ -18,6 +18,7 @@ import {
 import {
   ActivitySchema,
   SnapshotTreeSchema,
+  SpendLimitUsdSchema,
   UndoSkippedSchema,
   UndoneFileSchema,
   AdapterProvenanceSchema,
@@ -97,6 +98,21 @@ export const ProjectEventSchema = z.discriminatedUnion('type', [
   projectEvent(
     'project.trust_changed',
     z.strictObject({ trust: TrustPolicySchema }),
+  ),
+  // null: no limit.
+  projectEvent(
+    'project.spend_limit_changed',
+    z.strictObject({ perTaskUsd: SpendLimitUsdSchema.nullable() }),
+  ),
+  // One Planner model call (drafting or revising a plan).
+  projectEvent(
+    'planner.usage_reported',
+    z.strictObject({
+      modelId: z.string().min(1).max(120),
+      provider: UsageProviderSchema,
+      inputTokens: z.number().int().nonnegative(),
+      outputTokens: z.number().int().nonnegative(),
+    }),
   ),
   projectEvent(
     'project.renamed',

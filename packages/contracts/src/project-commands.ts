@@ -21,6 +21,7 @@ import {
   MethodSectionIdSchema,
   PlanSectionIdSchema,
   ProjectSchema,
+  SpendLimitUsdSchema,
   TrustPolicySchema,
   UndoSkippedSchema,
   UndoneFileSchema,
@@ -116,6 +117,14 @@ export const ReportTaskCommandSchema = z.strictObject({
     .default([]),
   // What the tool says it changed; compared with what git shows.
   filesChanged: z.array(z.string().trim().min(1).max(500)).max(500).optional(),
+});
+
+// A task that reaches this many dollars at list price is stopped; null
+// removes the limit.
+export const SetSpendLimitCommandSchema = z.strictObject({
+  commandId: CommandIdSchema,
+  expectedSequence: z.number().int().positive(),
+  perTaskUsd: SpendLimitUsdSchema.nullable(),
 });
 
 // Put the files a task changed back as they were before it ran. paths
@@ -399,6 +408,7 @@ export type CreateFolderCommand = z.infer<typeof CreateFolderCommandSchema>;
 export type TakeTaskCommand = z.infer<typeof TakeTaskCommandSchema>;
 export type ReportTaskCommand = z.output<typeof ReportTaskCommandSchema>;
 export type UndoTaskCommand = z.infer<typeof UndoTaskCommandSchema>;
+export type SetSpendLimitCommand = z.infer<typeof SetSpendLimitCommandSchema>;
 export type UndoResponse = z.infer<typeof UndoResponseSchema>;
 export type UndoPreview = z.infer<typeof UndoPreviewSchema>;
 export type SetTrustCommand = z.infer<typeof SetTrustCommandSchema>;

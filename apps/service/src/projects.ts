@@ -64,6 +64,9 @@ import {
   type SetAgentModelCommand,
   type Thread,
   type UndoTaskCommand,
+  type SetSpendLimitCommand,
+  formatUsd,
+  spendOf,
   type UndoSkipped,
   type UndoneFile,
 } from '@harness/contracts';
@@ -769,12 +772,14 @@ export class ProjectService {
           current,
         );
         for (const intent of intents) {
+          // The spending limit may have stopped it part way through.
+          if (batch.current.tasks[task.id]?.state !== 'working') break;
           this.materializeStep(
             batch,
             projectId,
             liveAgent,
-            liveTask,
-            this.guardFinish(batch, liveTask, intent),
+            batch.current.tasks[task.id]!,
+            this.guardFinish(batch, batch.current.tasks[task.id]!, intent),
             suffix(),
             CLAUDE_AGENT_ADAPTER,
           );
@@ -782,9 +787,11 @@ export class ProjectService {
         if (batch.current.tasks[task.id]?.state === 'done') {
           this.handOff(batch, task.id);
         }
+        const stopped = batch.current.tasks[task.id]?.state === 'stopped';
         batch.commit();
         this.reconcileLiveRuns(projectId);
-        return true;
+        // Stopped by this step (the spending limit): tell the run to end.
+        return !stopped;
       } catch (error) {
         this.postFailure(projectId, projection.threads[agent.threadId]!, error);
         return false;
@@ -1094,6 +1101,48 @@ export class ProjectService {
     }
   }
 
+  // Stops a task whose spend at list price has reached the project's
+  // per-task limit. Work on the ChatGPT plan or a local model has no price
+  // and is not limited.
+  private stopAtLimit(batch: ProjectBatch, agent: Agent, task: AgentTask) {
+    const limit = batch.current.project.spendLimit?.perTaskUsd;
+    if (limit === undefined) return;
+    if (task.state !== 'working' && task.state !== 'needs_you') return;
+    const spent = spendOf(task.usage).usd;
+    if (spent < limit) return;
+    const meta = {
+      taskId: task.id,
+      agentId: agent.id,
+      source: 'system' as const,
+    };
+    for (const ask of Object.values(batch.current.asks)) {
+      if (ask.taskId !== task.id || ask.state !== 'open') continue;
+      batch.emit(
+        'ask.decided',
+        {
+          askId: ask.id,
+          from: 'open',
+          to: 'closed',
+          note: 'Closed because the task reached its spending limit.',
+        },
+        meta,
+      );
+    }
+    const reason = `Reached the ${formatUsd(limit)} limit for one task (${formatUsd(spent)} at list price).`;
+    batch.emit(
+      'task.state_changed',
+      { taskId: task.id, from: task.state, to: 'stopped', reason },
+      meta,
+    );
+    batch.post(
+      batch.current.threads[agent.threadId]!,
+      systemAuthor,
+      `Stopped "${task.title}": ${reason} What it produced so far is kept. Raise the limit or start it again to continue.`,
+      'chat',
+      { taskId: task.id },
+    );
+  }
+
   // A live agent says it is done, but a required check has no passing run
   // on record: that is a failure with a clear reason, not a quiet pass.
   private guardFinish(
@@ -1270,6 +1319,33 @@ export class ProjectService {
       batch.emit(
         'project.trust_changed',
         { trust: command.trust },
+        { source: 'user' },
+      );
+      return batch.commit();
+    });
+  }
+
+  setSpendLimit(
+    projectId: ProjectId,
+    command: SetSpendLimitCommand,
+  ): CommandResponse {
+    return this.run(command.commandId, projectId, () => {
+      const projection = this.requireProjection(projectId);
+      this.assertSequence(
+        'Project',
+        projection.lastSequence,
+        command.expectedSequence,
+      );
+      const batch = new ProjectBatch(
+        this.store,
+        projectId,
+        command.commandId,
+        this.now(),
+        projection,
+      );
+      batch.emit(
+        'project.spend_limit_changed',
+        { perTaskUsd: command.perTaskUsd },
         { source: 'user' },
       );
       return batch.commit();
@@ -1672,6 +1748,21 @@ export class ProjectService {
           this.now(),
           projection,
         );
+        if (draft.ok && draft.usage && planner.modelId && planner.provider) {
+          const { inputTokens, outputTokens } = draft.usage;
+          if (inputTokens || outputTokens) {
+            batch.emit(
+              'planner.usage_reported',
+              {
+                modelId: planner.modelId.slice(0, 120),
+                provider: planner.provider,
+                inputTokens: Math.max(0, Math.round(inputTokens)),
+                outputTokens: Math.max(0, Math.round(outputTokens)),
+              },
+              { source: 'coordinator' },
+            );
+          }
+        }
         this.handleCoordinatorMessage(
           batch,
           projectId,
@@ -3137,6 +3228,7 @@ export class ProjectService {
           },
           meta,
         );
+        this.stopAtLimit(batch, agent, batch.current.tasks[task.id]!);
         return;
       }
       case 'finish':

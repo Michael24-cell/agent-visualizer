@@ -1,6 +1,7 @@
 import type { RuntimeConfig } from '@harness/config';
 import { completeTextClaude } from '@harness/runtime-claude';
-import { completeText } from '@harness/runtime-openai';
+import { AGENT_MODELS } from '@harness/contracts';
+import { completeText, providerFor } from '@harness/runtime-openai';
 import { CHATGPT_RESOURCE, type ChatGptAuth } from './chatgpt-auth.js';
 import type { ModelPlanner } from './model-planner.js';
 
@@ -14,6 +15,8 @@ export function plannerFor(
     case 'chatgpt':
       return {
         label: runtime.model,
+        modelId: runtime.model,
+        provider: 'chatgpt',
         complete: (system, user, signal) =>
           completeText(
             {
@@ -31,12 +34,16 @@ export function plannerFor(
       // Planning is a short, structured answer: the balanced model.
       return {
         label: 'Claude Sonnet',
+        modelId: AGENT_MODELS.sonnet.modelId,
+        provider: 'anthropic',
         complete: (system, user, signal) =>
           completeTextClaude('sonnet', system, user, signal),
       };
     case 'openai':
       return {
         label: runtime.model,
+        modelId: runtime.model,
+        provider: providerFor(runtime.baseUrl),
         complete: (system, user, signal) =>
           completeText(
             {

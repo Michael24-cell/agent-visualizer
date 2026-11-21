@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Brief, PlanTask } from '@harness/contracts';
+import type { Brief, PlanTask, RateProvider } from '@harness/contracts';
 import { laneTask, type PlanShape } from '@harness/runtime-simulated';
 
 // The Planner on a live account: the connected model drafts and revises
@@ -18,6 +18,9 @@ export interface TextAnswer {
 export interface ModelPlanner {
   // Shown to the user: "Drafted by gpt-6.1-sol."
   readonly label: string;
+  // What its calls are recorded against, so the Planner's spend counts.
+  readonly modelId?: string;
+  readonly provider?: RateProvider;
   readonly complete: (
     system: string,
     user: string,
