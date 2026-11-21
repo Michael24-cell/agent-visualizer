@@ -12,6 +12,11 @@ export function openHarnessDatabase(databasePath: string): HarnessDatabase {
   const database = new Database(databasePath);
   database.pragma('foreign_keys = ON');
   database.pragma('journal_mode = WAL');
+  // With WAL, NORMAL is SQLite's recommended setting: a crash of the app
+  // loses nothing; a power cut can lose the last moment of writes but
+  // never corrupts the file. FULL flushes to disk on every commit, which
+  // made each agent step wait on the disk.
+  database.pragma('synchronous = NORMAL');
   const migrationCount = runMigrations(database);
 
   return {
@@ -52,4 +57,4 @@ export function getFoundationRecord(
 export { getMigrationCount, runMigrations } from './migrations.js';
 export * from './event-store.js';
 export * from './project-store.js';
-export { SqliteStreamStore } from './stream-store.js';
+export { SNAPSHOT_EVERY, SqliteStreamStore } from './stream-store.js';

@@ -413,8 +413,12 @@ describe('project stream basics', () => {
       s.attempt('thread.closed', { threadId: coordinatorThread, reason: 'x' }),
     ).toThrowError(code('missing_project'));
     s.createProject();
-    const first = s.events[0]!;
-    expect(applyProjectEvent(s.p, first)).toBe(s.p);
+    // Re-applying the latest event changes nothing. Older duplicates are
+    // caught by the event store, by event id, before they reach here.
+    expect(applyProjectEvent(s.p, s.events.at(-1)!)).toBe(s.p);
+    expect(() => applyProjectEvent(s.p, s.events[0]!)).toThrowError(
+      code('sequence_collision'),
+    );
     expect(() =>
       applyProjectEvent(s.p, {
         ...s.events[1]!,

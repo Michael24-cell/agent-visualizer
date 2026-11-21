@@ -29,7 +29,8 @@
     "smoke:local": "tsx scripts/smoke-local.mts",
     "test:scripts": "node --test scripts/env-local.check.mjs",
     "eval:planner": "tsx scripts/eval-planner.mts",
-    "mcp": "node apps/mcp/bin/harness-mcp.mjs"
+    "mcp": "node apps/mcp/bin/harness-mcp.mjs",
+    "bench:scale": "tsx apps/service/bench/scale.bench.ts"
   },
   "engines": {
     "node": ">=22.12.0",

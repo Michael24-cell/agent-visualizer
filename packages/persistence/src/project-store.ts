@@ -89,8 +89,14 @@ export class SqliteProjectStore {
     );
   }
 
-  appendMany(events: readonly ProjectEvent[]): ProjectProjection {
-    return this.stream.appendMany(events);
+  appendMany(
+    events: readonly ProjectEvent[],
+    prepared?: {
+      readonly from: ProjectProjection | undefined;
+      readonly to: ProjectProjection;
+    },
+  ): ProjectProjection {
+    return this.stream.appendMany(events, prepared);
   }
 
   // Removes a project and everything recorded for it, in one transaction.

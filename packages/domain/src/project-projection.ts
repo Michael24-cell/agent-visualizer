@@ -12,6 +12,7 @@ import {
   type ProjectProjection,
   type Proposal,
 } from '@harness/contracts';
+import { isDeepStrictEqual } from 'node:util';
 import { ProjectionError } from './projections.js';
 import {
   assertAgentTaskTransition,
@@ -328,7 +329,6 @@ export function applyProjectEvent(
       activities: {},
       lastSequence: sequence,
       lastEventId: event.id,
-      appliedEventIds: [event.id],
     });
   }
 
@@ -339,7 +339,7 @@ export function applyProjectEvent(
     );
   }
   if (sequence <= current.lastSequence) {
-    if (current.appliedEventIds.includes(event.id)) return current;
+    if (event.id === current.lastEventId) return current;
     throw new ProjectionError(
       'sequence_collision',
       `Sequence ${sequence} is already occupied by another event.`,
@@ -352,7 +352,9 @@ export function applyProjectEvent(
     );
   }
 
-  let next: ProjectProjection = structuredClone(current);
+  if (checking) deepFreeze(current);
+  const draft = copyForWrite(current);
+  const next: ProjectProjection = draft.next;
   const targets = new Targets(next);
 
   switch (event.type) {
@@ -1588,13 +1590,108 @@ export function applyProjectEvent(
   targets.assertEnvelope(event);
   targets.apply(sequence);
 
-  next = {
-    ...next,
+  const finished = draft.finish({
     lastSequence: sequence,
     lastEventId: event.id,
-    appliedEventIds: [...next.appliedEventIds, event.id],
+  });
+  if (checking) assertValid(finished);
+  return finished;
+}
+
+// --- Cost per event -----------------------------------------------------------
+//
+// Applying an event used to deep-copy the whole project and re-validate all
+// of it, so each step cost more as the project grew. Now the reducers copy
+// only what they change: the top level and each map are copied shallowly
+// here, and every case replaces the entity it touches rather than editing
+// it. The incoming event is still fully validated (parseProjectEvent).
+//
+// Under the test runner two checks keep that honest: the previous
+// projection is frozen, so an in-place edit throws, and the result is
+// validated against the schema and must come back unchanged.
+
+const checking =
+  typeof process !== 'undefined' &&
+  Boolean(process.env.VITEST || process.env.HARNESS_CHECK_PROJECTIONS);
+
+// The maps an event may add to or replace entries in. Each is copied the
+// first time the reducer reaches for it, so an event that touches tasks
+// and agents does not pay to copy every output and activity.
+const MAPS = [
+  'methodSnapshots',
+  'threads',
+  'agents',
+  'tasks',
+  'plans',
+  'proposals',
+  'asks',
+  'checks',
+  'outputs',
+  'activities',
+] as const;
+type MapKey = (typeof MAPS)[number];
+
+interface Draft {
+  // The projection the reducer edits: top level and brief already copied,
+  // maps copied on first use.
+  readonly next: ProjectProjection;
+  // The finished projection: plain properties, maps the event never used
+  // shared with the previous projection.
+  finish(last: {
+    lastSequence: number;
+    lastEventId: string;
+  }): ProjectProjection;
+}
+
+function copyForWrite(current: ProjectProjection): Draft {
+  const next = {
+    ...current,
+    brief: {
+      ...current.brief,
+      fields: { ...current.brief.fields },
+      requests: [...current.brief.requests],
+    },
+  } as ProjectProjection;
+  const copies: Partial<Record<MapKey, unknown>> = {};
+  for (const key of MAPS) {
+    Object.defineProperty(next, key, {
+      configurable: true,
+      enumerable: true,
+      get: () => (copies[key] ??= { ...current[key] }),
+      set: (value: unknown) => {
+        copies[key] = value;
+      },
+    });
+  }
+  return {
+    next,
+    finish(last) {
+      const out: Record<string, unknown> = {};
+      for (const key of Object.keys(next)) {
+        if (key === 'appliedEventIds') continue;
+        out[key] = (MAPS as readonly string[]).includes(key)
+          ? (copies[key as MapKey] ?? current[key as MapKey])
+          : next[key as keyof ProjectProjection];
+      }
+      return { ...out, ...last } as ProjectProjection;
+    },
   };
-  return ProjectProjectionSchema.parse(next);
+}
+
+function deepFreeze(value: unknown): void {
+  if (value === null || typeof value !== 'object' || Object.isFrozen(value))
+    return;
+  Object.freeze(value);
+  for (const child of Object.values(value)) deepFreeze(child);
+}
+
+function assertValid(projection: ProjectProjection): void {
+  const parsed = ProjectProjectionSchema.parse(projection);
+  if (!isDeepStrictEqual(parsed, projection)) {
+    throw new Error(
+      'A reducer produced a projection the schema reshapes; reducers must build exactly the stored shape.',
+    );
+  }
 }
 
 export function replayProjectEvents(

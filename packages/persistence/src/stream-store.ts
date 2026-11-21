@@ -47,6 +47,9 @@ interface ProjectionRow {
   readonly projection_json: string;
 }
 
+// Events between full projection snapshots in the table.
+export const SNAPSHOT_EVERY = 256;
+
 export class EventStoreError extends Error {
   constructor(
     readonly code: 'duplicate_event' | 'projection_missing',
@@ -64,6 +67,24 @@ export class SqliteStreamStore<
   TEvent extends StreamEvent,
   TProjection extends StreamProjection,
 > {
+  // The last projection written or read per stream. Reading a project
+  // used to parse and validate its whole JSON every time; now a read checks
+  // one integer (last_sequence) and reuses this copy when it matches. Any
+  // rollback leaves the table at an older sequence, so a stale copy is
+  // never served. Projections are treated as immutable: reducers return
+  // new objects and callers never edit what they are given.
+  private readonly cache = new Map<
+    string,
+    { readonly sequence: number; readonly projection: TProjection }
+  >();
+
+  // The sequence of the full projection JSON in the table, per stream. The
+  // JSON is rewritten only every SNAPSHOT_EVERY events; in between a commit
+  // updates last_sequence alone, and a cold read replays the few events
+  // after the snapshot (they are in the event table anyway). Writing the
+  // whole project on every commit made each step cost more as it grew.
+  private readonly snapshots = new Map<string, number>();
+
   constructor(
     readonly database: Database.Database,
     private readonly config: StreamStoreConfig<TEvent, TProjection>,
@@ -93,31 +114,58 @@ export class SqliteStreamStore<
   getProjection(streamId: string): TProjection | undefined {
     const row = this.database
       .prepare(
+        `SELECT last_sequence
+         FROM ${this.config.projectionsTable}
+         WHERE ${this.config.streamColumn} = ?`,
+      )
+      .get(streamId) as { last_sequence: number } | undefined;
+    if (!row) {
+      this.cache.delete(streamId);
+      return undefined;
+    }
+    return this.cached(streamId, row.last_sequence);
+  }
+
+  // The projection at `sequence`: the cached copy if it is that one, else
+  // the stored snapshot, validated, plus the events recorded after it.
+  private cached(streamId: string, sequence: number): TProjection {
+    const hit = this.cache.get(streamId);
+    if (hit && hit.sequence === sequence) return hit.projection;
+    const row = this.database
+      .prepare(
         `SELECT projection_json
          FROM ${this.config.projectionsTable}
          WHERE ${this.config.streamColumn} = ?`,
       )
-      .get(streamId) as ProjectionRow | undefined;
-    return row
-      ? this.config.parseProjection(JSON.parse(row.projection_json))
-      : undefined;
+      .get(streamId) as ProjectionRow;
+    let projection = this.config.parseProjection(
+      JSON.parse(row.projection_json),
+    );
+    this.snapshots.set(streamId, projection.lastSequence);
+    if (projection.lastSequence < sequence) {
+      for (const event of this.listEvents(streamId, projection.lastSequence)) {
+        if (event.sequence > sequence) break;
+        projection = this.config.reduce(projection, event);
+      }
+    }
+    this.cache.set(streamId, { sequence, projection });
+    return projection;
   }
 
   // Newest stream first, by when its first event was recorded.
   listProjections(): TProjection[] {
     const rows = this.database
       .prepare(
-        `SELECT projection_json
+        `SELECT projection.${this.config.streamColumn} AS stream_id,
+                projection.last_sequence AS last_sequence
          FROM ${this.config.projectionsTable} AS projection
          JOIN ${this.config.eventsTable} AS created_event
            ON created_event.${this.config.streamColumn} = projection.${this.config.streamColumn}
           AND created_event.sequence = 1
          ORDER BY created_event.rowid DESC`,
       )
-      .all() as ProjectionRow[];
-    return rows.map((row) =>
-      this.config.parseProjection(JSON.parse(row.projection_json)),
-    );
+      .all() as { stream_id: string; last_sequence: number }[];
+    return rows.map((row) => this.cached(row.stream_id, row.last_sequence));
   }
 
   listEvents(streamId: string, afterSequence = 0): TEvent[] {
@@ -132,7 +180,32 @@ export class SqliteStreamStore<
     return rows.map((row) => this.deserialize(row));
   }
 
-  private upsertProjection(projection: TProjection, updatedAt: string): void {
+  private upsertProjection(
+    projection: TProjection,
+    updatedAt: string,
+    full = false,
+  ): void {
+    const streamId = this.config.projectionStreamIdOf(projection);
+    const snapshot = this.snapshots.get(streamId);
+    this.cache.set(streamId, {
+      sequence: projection.lastSequence,
+      projection,
+    });
+    if (
+      !full &&
+      snapshot !== undefined &&
+      projection.lastSequence - snapshot < SNAPSHOT_EVERY
+    ) {
+      this.database
+        .prepare(
+          `UPDATE ${this.config.projectionsTable}
+           SET last_sequence = ?, updated_at = ?
+           WHERE ${this.config.streamColumn} = ?`,
+        )
+        .run(projection.lastSequence, updatedAt, streamId);
+      return;
+    }
+    this.snapshots.set(streamId, projection.lastSequence);
     this.database
       .prepare(
         `INSERT INTO ${this.config.projectionsTable} (
@@ -151,9 +224,14 @@ export class SqliteStreamStore<
       );
   }
 
-  private appendWithinTransaction(input: TEvent): TProjection {
-    const event = this.config.parseEvent(input);
-    const streamId = this.config.streamIdOf(event);
+  // Validates and records one event against `current` (the stream's
+  // projection so far in this append) and returns the next projection.
+  // The projection row is written once per append, by the caller.
+  private appendWithinTransaction(
+    event: TEvent,
+    current: TProjection | undefined,
+    reduced: boolean,
+  ): { projection: TProjection | undefined; changed: boolean } {
     const existingEvent = this.readStoredEvent(event.id);
     if (existingEvent) {
       if (JSON.stringify(existingEvent) !== JSON.stringify(event)) {
@@ -162,17 +240,17 @@ export class SqliteStreamStore<
           `Event ID ${event.id} was reused with different content.`,
         );
       }
-      const existingProjection = this.getProjection(streamId);
-      if (!existingProjection) {
+      if (!current) {
         throw new EventStoreError(
           'projection_missing',
           `Projection for idempotent event ${event.id} is missing.`,
         );
       }
-      return existingProjection;
+      return { projection: current, changed: false };
     }
 
-    const next = this.config.reduce(this.getProjection(streamId), event);
+    // Already applied by the caller against this exact projection.
+    const next = reduced ? current : this.config.reduce(current, event);
     const { providerMetadata, ...core } = event;
     this.database
       .prepare(
@@ -183,7 +261,7 @@ export class SqliteStreamStore<
       )
       .run(
         event.id,
-        streamId,
+        this.config.streamIdOf(event),
         event.sequence,
         event.type,
         event.version,
@@ -193,30 +271,52 @@ export class SqliteStreamStore<
         JSON.stringify(core),
         providerMetadata ? JSON.stringify(providerMetadata) : null,
       );
-    this.upsertProjection(next, event.recordedAt);
     this.config.onAppend?.(event);
-    return next;
+    return { projection: next, changed: true };
   }
 
   append(input: TEvent): TProjection {
-    return this.database.transaction((event: TEvent) =>
-      this.appendWithinTransaction(event),
-    )(input);
+    return this.appendMany([input]);
   }
 
   // Appends every event or none. Callers that need more rows in the same
   // transaction (receipts) wrap this in `database.transaction` themselves;
   // better-sqlite3 nests transactions as savepoints.
-  appendMany(events: readonly TEvent[]): TProjection {
+  // `prepared` is the caller's own result of applying these events to the
+  // projection it read (`from`). When the stream has not moved since —
+  // `from` is still the current projection object — that result is used
+  // instead of applying every event a second time.
+  appendMany(
+    events: readonly TEvent[],
+    prepared?: {
+      readonly from: TProjection | undefined;
+      readonly to: TProjection;
+    },
+  ): TProjection {
     if (events.length === 0) {
       throw new Error('appendMany requires at least one event.');
     }
     return this.database.transaction((items: readonly TEvent[]) => {
-      let projection: TProjection | undefined;
-      for (const event of items) {
-        projection = this.appendWithinTransaction(event);
+      const parsed = items.map((item) => this.config.parseEvent(item));
+      const streamId = this.config.streamIdOf(parsed[0]!);
+      let projection = this.getProjection(streamId);
+      const reduced = prepared !== undefined && prepared.from === projection;
+      let changed = false;
+      let recordedAt = parsed[0]!.recordedAt;
+      for (const event of parsed) {
+        if (this.config.streamIdOf(event) !== streamId) {
+          throw new Error('appendMany takes events from one stream.');
+        }
+        const result = this.appendWithinTransaction(event, projection, reduced);
+        projection = result.projection;
+        if (result.changed) {
+          changed = true;
+          recordedAt = event.recordedAt;
+        }
       }
+      if (reduced && changed) projection = prepared.to;
       if (!projection) throw new Error('No projection was produced.');
+      if (changed) this.upsertProjection(projection, recordedAt);
       return projection;
     })(events);
   }
@@ -227,6 +327,7 @@ export class SqliteStreamStore<
     this.upsertProjection(
       projection,
       events.at(-1)?.recordedAt ?? new Date(0).toISOString(),
+      true,
     );
     return projection;
   }

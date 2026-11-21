@@ -197,7 +197,12 @@ class ProjectBatch {
     current?: ProjectProjection,
   ) {
     this.projection = current;
+    this.start = current;
   }
+
+  // The projection this batch was built on; the store reuses the batch's
+  // result when the project has not moved on since.
+  private readonly start: ProjectProjection | undefined;
 
   get current(): ProjectProjection {
     if (!this.projection) throw new Error('Project has not been created.');
@@ -292,7 +297,10 @@ class ProjectBatch {
       replayed: false,
     };
     const projection = this.store.transaction(() => {
-      const next = this.store.appendMany(this.pending);
+      const next = this.store.appendMany(this.pending, {
+        from: this.start,
+        to: this.current,
+      });
       this.store.saveReceipt(this.projectId, receipt, this.now);
       return next;
     });

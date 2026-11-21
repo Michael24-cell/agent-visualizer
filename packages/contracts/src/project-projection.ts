@@ -47,7 +47,9 @@ export const ProjectProjectionSchema = z.strictObject({
   plannerUsage: z.record(z.string(), TokenTotalsSchema).optional(),
   lastSequence: z.number().int().positive(),
   lastEventId: EventIdSchema,
-  appliedEventIds: z.array(EventIdSchema),
+  // No longer written: duplicates are caught by the event store and by
+  // lastEventId. Kept optional so projections saved earlier still load.
+  appliedEventIds: z.array(EventIdSchema).optional(),
 });
 
 export type ProjectProjection = z.infer<typeof ProjectProjectionSchema>;
