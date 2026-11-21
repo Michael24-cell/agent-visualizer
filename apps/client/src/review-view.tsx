@@ -31,6 +31,7 @@ import {
   type ReviewSession,
 } from './review-model';
 import { workLabels } from './live';
+import { UndoPanel } from './undo-panel';
 
 // Review: what the agents changed, organised the way you want to read it
 // — step by step, by session, or by commit — with the reasons for each
@@ -296,6 +297,7 @@ export function ReviewView({
   onAsk,
   onOpenAgent,
   onOpenArtifact,
+  onProject,
 }: {
   project: ProjectResponse;
   // Attach to the conversation of targetId (an agent id, or
@@ -303,6 +305,8 @@ export function ReviewView({
   onAsk: (context: MessageContext, targetId?: string) => void;
   onOpenAgent: (agentId: string) => void;
   onOpenArtifact: (path: string) => void;
+  // Undo answers with the project as it is afterwards.
+  onProject: (next: ProjectResponse) => void;
 }) {
   const projectId = project.projection.projectId;
   const hasFolder = Boolean(project.projection.project.repository);
@@ -472,6 +476,23 @@ export function ReviewView({
     detail = change ? (
       <ChangeDetail
         change={change}
+        undo={
+          <UndoPanel
+            projectId={projectId}
+            taskId={change.taskId}
+            taskTitle={change.taskTitle}
+            availability={
+              review?.sessions.find((entry) => entry.taskId === change.taskId)
+                ?.undo ?? { kind: 'running' }
+            }
+            path={change.path}
+            undone={
+              review?.sessions.find((entry) => entry.taskId === change.taskId)
+                ?.undone ?? []
+            }
+            onProject={onProject}
+          />
+        }
         marked={marked}
         onMark={setMarked}
         onAsk={(rows) => askAboutChange(change, rows)}
@@ -488,6 +509,18 @@ export function ReviewView({
     detail = session ? (
       <SessionDetail
         session={session}
+        undo={
+          session.changes.length || session.undo.kind === 'ready' ? (
+            <UndoPanel
+              projectId={projectId}
+              taskId={session.taskId}
+              taskTitle={session.title}
+              availability={session.undo}
+              undone={session.undone}
+              onProject={onProject}
+            />
+          ) : null
+        }
         onSelectChange={(id) => {
           setGrouping('steps');
           select({ kind: 'change', id });
@@ -638,6 +671,7 @@ export function ReviewView({
                       <span className="review-path">{change.path}</span>
                       <small>
                         {change.agentName} · +{change.added} −{change.removed}
+                        {change.undone ? ' · undone' : ''}
                       </small>
                     </span>
                     <FlagDots flags={change.flags} />
@@ -805,6 +839,7 @@ function Guide() {
 
 function ChangeDetail({
   change,
+  undo,
   marked,
   onMark,
   onAsk,
@@ -812,6 +847,7 @@ function ChangeDetail({
   onOpenArtifact,
 }: {
   change: ReviewChange;
+  undo: ReactNode;
   marked: readonly number[] | undefined;
   onMark: (lines: readonly number[]) => void;
   onAsk: (rows: DiffRow[]) => void;
@@ -835,6 +871,13 @@ function ChangeDetail({
           Edit file
         </button>
       </header>
+      {change.undone ? (
+        <p className="undo-note">
+          <span className="undo-tag">Undone</span> This file was put back as it
+          was before “{change.taskTitle}”. The change below is what was undone.
+        </p>
+      ) : null}
+      {undo}
       <dl className="review-facts">
         <dt>Who</dt>
         <dd>
@@ -891,10 +934,12 @@ function ChangeDetail({
 
 function SessionDetail({
   session,
+  undo,
   onSelectChange,
   onOpenAgent,
 }: {
   session: ReviewSession;
+  undo: ReactNode;
   onSelectChange: (id: string) => void;
   onOpenAgent: (agentId: string) => void;
 }) {
@@ -957,6 +1002,7 @@ function SessionDetail({
           {session.endedAt ? ` → ${time(session.endedAt)}` : ' → still going'}
         </p>
       ) : null}
+      {undo}
       <h3 className="review-sub">Files, in order</h3>
       {session.changes.length ? (
         <ol className="review-steps">
@@ -971,6 +1017,7 @@ function SessionDetail({
               </button>{' '}
               <small>
                 +{change.added} −{change.removed}
+                {change.undone ? ' · undone' : ''}
               </small>{' '}
               <FlagDots flags={change.flags} />
             </li>

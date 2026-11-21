@@ -63,6 +63,9 @@ import {
   type RuntimeInfo,
   type SetAgentModelCommand,
   type Thread,
+  type UndoTaskCommand,
+  type UndoSkipped,
+  type UndoneFile,
 } from '@harness/contracts';
 import {
   ProjectionError,
@@ -112,6 +115,7 @@ import { extname } from 'node:path';
 import { insideFolder } from '@harness/runtime-openai';
 import type { z } from 'zod';
 import { renderBrief } from './brief.js';
+import type { Snapshots } from './snapshots.js';
 import {
   describeSelectorSources,
   findSelectorSources,
@@ -336,6 +340,15 @@ export interface ProjectServiceOptions {
   readonly frames?: FrameSource;
   // The connected model as Planner. Absent: the built-in keyword planner.
   readonly planner?: ModelPlanner | undefined;
+  // Where the folder is snapshotted around each task, so it can be
+  // undone. Absent: no snapshots, no Undo.
+  readonly snapshots?: Snapshots | undefined;
+}
+
+export interface UndoResult {
+  readonly files: readonly UndoneFile[];
+  readonly skipped: readonly UndoSkipped[];
+  readonly message: string;
 }
 
 const OVERVIEW_LABELS: Record<string, string> = {
@@ -385,6 +398,7 @@ export class ProjectService {
   private runtime: RuntimeInfo;
   private runner: TaskRunner;
   private planner: ModelPlanner | undefined;
+  private readonly snapshots: Snapshots | undefined;
   // Live runs by task id, and the permission waits they are paused on.
   private readonly liveRuns = new Map<
     string,
@@ -396,6 +410,11 @@ export class ProjectService {
   >();
   // Threads with a reply in flight, and the promise that finishes it.
   private readonly pending = new Map<string, Promise<void>>();
+  // Runs still finishing up (the after snapshot) once their task ended.
+  private readonly settling = new Set<{
+    readonly projectId: ProjectId;
+    readonly done: Promise<void>;
+  }>();
 
   constructor(
     private readonly store: SqliteProjectStore,
@@ -409,6 +428,7 @@ export class ProjectService {
     this.runner =
       options.runner ?? ((input, sink) => runLiveTask(input, sink, frames));
     this.planner = options.planner;
+    this.snapshots = options.snapshots;
   }
 
   get isLive(): boolean {
@@ -442,6 +462,11 @@ export class ProjectService {
       .filter((entry) => !projectId || entry.projectId === projectId)
       .map((entry) => entry.run.done);
     await Promise.all(runs);
+    await Promise.all(
+      [...this.settling]
+        .filter((entry) => !projectId || entry.projectId === projectId)
+        .map((entry) => entry.done),
+    );
   }
 
   // Stops every live run; used on shutdown so no agent keeps working
@@ -910,29 +935,103 @@ export class ProjectService {
         : {}),
     };
 
-    const run = this.runner(
-      {
-        cwd: repository.path,
-        model: agentModel(agent),
-        systemPrompt: buildSystemPrompt({
-          projectName: projection.project.name,
-          agentName: agent.name,
-          method: snapshot?.resolved,
-        }),
-        prompt: buildTaskPrompt(task),
-        documents,
-        ...(agent.endpointModel ? { endpointModel: agent.endpointModel } : {}),
-        ...(snapshot?.resolved.agentDefaults?.tools
-          ? { tools: snapshot.resolved.agentDefaults.tools }
-          : {}),
-      },
-      { emit, ask },
-    );
+    const start = () =>
+      this.runner(
+        {
+          cwd: repository.path,
+          model: agentModel(agent),
+          systemPrompt: buildSystemPrompt({
+            projectName: projection.project.name,
+            agentName: agent.name,
+            method: snapshot?.resolved,
+          }),
+          prompt: buildTaskPrompt(task),
+          documents,
+          ...(agent.endpointModel
+            ? { endpointModel: agent.endpointModel }
+            : {}),
+          ...(snapshot?.resolved.agentDefaults?.tools
+            ? { tools: snapshot.resolved.agentDefaults.tools }
+            : {}),
+        },
+        { emit, ask },
+      );
+    const run = this.snapshots
+      ? this.withSnapshots(projectId, task.id, repository.path, start)
+      : start();
     this.liveRuns.set(task.id, { run, projectId });
     void run.done.finally(() => {
       if (this.liveRuns.get(task.id)?.run === run)
         this.liveRuns.delete(task.id);
     });
+  }
+
+  // Snapshots the folder, starts the run, and snapshots it again once
+  // the run is over (finished, failed or stopped), so Undo knows exactly
+  // what this task changed.
+  private withSnapshots(
+    projectId: ProjectId,
+    taskId: AgentTask['id'],
+    folder: string,
+    start: () => LiveTask,
+  ): LiveTask {
+    let inner: LiveTask | undefined;
+    let stopped = false;
+    const done = (async () => {
+      await this.snapshotTask(projectId, taskId, 'before', folder);
+      const task = this.store.getProjection(projectId)?.tasks[taskId];
+      if (stopped || task?.state !== 'working') return;
+      inner = start();
+      try {
+        await inner.done;
+      } finally {
+        await this.snapshotTask(projectId, taskId, 'after', folder);
+      }
+    })();
+    const entry = { projectId, done: done.catch(() => undefined) };
+    this.settling.add(entry);
+    void entry.done.then(() => this.settling.delete(entry));
+    return {
+      done,
+      stop: () => {
+        stopped = true;
+        inner?.stop();
+      },
+      send: (body: string) => inner?.send?.(body) ?? false,
+    };
+  }
+
+  // Records the folder as it is now against a task. A folder that cannot
+  // be snapshotted just means no Undo for that task; Review says so.
+  private async snapshotTask(
+    projectId: ProjectId,
+    taskId: AgentTask['id'],
+    phase: 'before' | 'after',
+    folder: string,
+  ): Promise<void> {
+    if (!this.snapshots) return;
+    try {
+      const tree = await this.snapshots.take(projectId, folder);
+      const current = this.requireProjection(projectId);
+      const task = current.tasks[taskId];
+      if (!task || task.snapshots?.[phase]) return;
+      if (phase === 'after' && !task.snapshots?.before) return;
+      const batch = new ProjectBatch(
+        this.store,
+        projectId,
+        randomUUID(),
+        this.now(),
+        current,
+      );
+      batch.emit(
+        'task.snapshot_taken',
+        { taskId, phase, tree },
+        { taskId, agentId: task.agentId, source: 'system' },
+      );
+      batch.commit();
+    } catch {
+      // No snapshot: Undo explains it is not available for this task.
+    }
   }
 
   // After a restart nothing is running any more, but tasks recorded as in
@@ -3466,6 +3565,7 @@ export class ProjectService {
       takenId = next.id;
       return batch.commit();
     });
+    if (folder) await this.snapshotTask(projectId, takenId!, 'before', folder);
     const after = this.requireProjection(projectId);
     return this.outsideOffer(after, after.tasks[takenId!]!, 'taken');
   }
@@ -3631,6 +3731,7 @@ export class ProjectService {
       }
       return batch.commit();
     });
+    if (folder) await this.snapshotTask(projectId, task.id, 'after', folder);
     const after = this.requireProjection(projectId).tasks[task.id]!;
     const done = after.state === 'done';
     return {
@@ -3640,6 +3741,167 @@ export class ProjectService {
         : `Recorded "${after.title}" as ${after.state}: ${after.endReason ?? command.summary}. ${comparison}`.trim(),
       comparison,
     };
+  }
+
+  // --- Undo ------------------------------------------------------------------
+
+  // Puts the files a task changed back as they were before it ran. Files
+  // changed again since, or also changed by another agent working at the
+  // same time, are left alone and listed with the reason.
+  async undoTask(
+    projectId: ProjectId,
+    taskId: string,
+    command: UndoTaskCommand,
+  ): Promise<{ response: CommandResponse; result: UndoResult }> {
+    const projection = this.requireProjection(projectId);
+    const task = projection.tasks[taskId as AgentTask['id']];
+    if (!task) {
+      throw new ProjectCommandError(
+        'not_found',
+        `No task ${taskId} in this project.`,
+      );
+    }
+    const replayed = this.store.getReceipt(command.commandId);
+    let undone: Awaited<ReturnType<Snapshots['undo']>> | undefined;
+    if (!replayed) {
+      const reason = this.undoBlocked(projection, task);
+      if (reason) throw new ProjectCommandError('invalid_transition', reason);
+      try {
+        undone = await this.snapshots!.undo(
+          projectId,
+          projection.project.repository!.path,
+          task.snapshots!.before!.tree,
+          task.snapshots!.after!.tree,
+          {
+            ...(command.paths ? { only: command.paths } : {}),
+            skip: this.changedByOthers(projection, task),
+          },
+        );
+      } catch (error) {
+        throw new ProjectCommandError(
+          'invalid_command',
+          `Could not undo "${task.title}": ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+    const message = undone ? undoMessage(task.title, undone) : '';
+    const response = this.run(command.commandId, projectId, () => {
+      const current = this.requireProjection(projectId);
+      const agent = current.agents[task.agentId]!;
+      const batch = new ProjectBatch(
+        this.store,
+        projectId,
+        command.commandId,
+        this.now(),
+        current,
+      );
+      batch.emit(
+        'task.undone',
+        {
+          taskId: task.id,
+          files: undone!.files,
+          skipped: undone!.skipped,
+          tree: undone!.tree,
+        },
+        { taskId: task.id, agentId: agent.id, source: 'user' },
+      );
+      batch.post(
+        current.threads[agent.threadId]!,
+        systemAuthor,
+        message,
+        'chat',
+        { taskId: task.id },
+      );
+      return batch.commit();
+    });
+    return {
+      response,
+      result: {
+        files: undone?.files ?? [],
+        skipped: undone?.skipped ?? [],
+        message:
+          message || `"${task.title}" was already undone with this request.`,
+      },
+    };
+  }
+
+  // What Undo would do now, without doing it.
+  async previewUndo(
+    projectId: ProjectId,
+    taskId: string,
+  ): Promise<{ files: UndoneFile[]; skipped: UndoSkipped[] }> {
+    const projection = this.requireProjection(projectId);
+    const task = projection.tasks[taskId as AgentTask['id']];
+    if (!task) {
+      throw new ProjectCommandError(
+        'not_found',
+        `No task ${taskId} in this project.`,
+      );
+    }
+    const reason = this.undoBlocked(projection, task);
+    if (reason) throw new ProjectCommandError('invalid_transition', reason);
+    try {
+      const { files, skipped } = await this.snapshots!.undo(
+        projectId,
+        projection.project.repository!.path,
+        task.snapshots!.before!.tree,
+        task.snapshots!.after!.tree,
+        { skip: this.changedByOthers(projection, task), dryRun: true },
+      );
+      return { files, skipped };
+    } catch (error) {
+      throw new ProjectCommandError(
+        'invalid_command',
+        `Could not check "${task.title}": ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  // Why a task cannot be undone right now, in words; undefined if it can.
+  private undoBlocked(
+    projection: ProjectProjection,
+    task: AgentTask,
+  ): string | undefined {
+    if (!projection.project.repository) {
+      return 'This project has no folder, so there is nothing to undo.';
+    }
+    if (task.state === 'working' || task.state === 'needs_you') {
+      return `"${task.title}" is still running. Stop it first, then undo.`;
+    }
+    if (!this.snapshots || !task.snapshots?.before) {
+      return `No snapshot was taken before "${task.title}" ran, so Harness cannot tell what to put back.`;
+    }
+    if (!task.snapshots.after) {
+      return `"${task.title}" did not finish cleanly (the harness may have restarted), so Harness cannot tell which changes were its own.`;
+    }
+    return undefined;
+  }
+
+  // Files another task recorded changing while this one ran: undoing them
+  // here could throw away that task's work.
+  private changedByOthers(
+    projection: ProjectProjection,
+    task: AgentTask,
+  ): Map<string, string> {
+    const from = task.snapshots!.before!.atSequence;
+    const to = task.snapshots!.after!.atSequence;
+    const skip = new Map<string, string>();
+    for (const output of Object.values(projection.outputs)) {
+      if (
+        output.taskId === task.id ||
+        output.kind !== 'diff' ||
+        !output.location ||
+        output.producedAtSequence < from ||
+        output.producedAtSequence > to
+      )
+        continue;
+      const other = projection.agents[output.agentId]?.name ?? 'another agent';
+      skip.set(
+        output.location,
+        `${other} also changed it while this task ran; undo that task instead.`,
+      );
+    }
+    return skip;
   }
 
   ensureDemoProject(): ProjectProjection {
@@ -3745,4 +4007,33 @@ function translateDomainError(error: unknown): unknown {
     return new ProjectCommandError('invalid_transition', error.message);
   }
   return error;
+}
+
+const listed = (paths: readonly string[]) =>
+  paths.length <= 4
+    ? paths.join(', ')
+    : `${paths.slice(0, 4).join(', ')} and ${paths.length - 4} more`;
+
+export function undoMessage(
+  title: string,
+  undone: { files: readonly UndoneFile[]; skipped: readonly UndoSkipped[] },
+): string {
+  const restored = undone.files.filter((file) => file.action === 'restored');
+  const removed = undone.files.filter((file) => file.action === 'removed');
+  const parts: string[] = [];
+  if (restored.length) {
+    parts.push(`put back ${listed(restored.map((file) => file.path))}`);
+  }
+  if (removed.length) {
+    parts.push(
+      `removed ${listed(removed.map((file) => file.path))}, which it had created`,
+    );
+  }
+  const head = parts.length
+    ? `Undid "${title}": ${parts.join('; ')}.`
+    : `Nothing from "${title}" was undone.`;
+  const skipped = undone.skipped.map((item) => `${item.path} — ${item.reason}`);
+  return skipped.length
+    ? `${head}\nLeft as is:\n${skipped.map((line) => `- ${line}`).join('\n')}`
+    : head;
 }

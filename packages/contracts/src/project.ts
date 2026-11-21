@@ -450,6 +450,26 @@ export const AgentSchema = z.strictObject({
   lastSequence: SequenceSchema,
 });
 
+export const SnapshotTreeSchema = z
+  .string()
+  .regex(/^[0-9a-f]{40}([0-9a-f]{24})?$/);
+
+export const FolderSnapshotSchema = z.strictObject({
+  tree: SnapshotTreeSchema,
+  atSequence: SequenceSchema,
+});
+
+export const UndoneFileSchema = z.strictObject({
+  path: z.string().min(1).max(500),
+  // restored: put back as it was; removed: the task had created it.
+  action: z.enum(['restored', 'removed']),
+});
+
+export const UndoSkippedSchema = z.strictObject({
+  path: z.string().min(1).max(500),
+  reason: z.string().min(1).max(300),
+});
+
 export const AgentTaskSchema = z
   .strictObject({
     id: TaskIdSchema,
@@ -502,6 +522,22 @@ export const AgentTaskSchema = z
           .string()
           .regex(/^[0-9a-f]{7,40}$/)
           .optional(),
+      })
+      .optional(),
+    // The folder as it was before and after this task ran, as trees in
+    // the harness's own snapshot store (never the folder's git), so the
+    // task can be undone. atSequence brackets the task's window.
+    snapshots: z
+      .strictObject({
+        before: FolderSnapshotSchema.optional(),
+        after: FolderSnapshotSchema.optional(),
+      })
+      .optional(),
+    // What Undo put back, accumulated if Undo ran more than once.
+    undone: z
+      .strictObject({
+        at: z.iso.datetime(),
+        files: z.array(UndoneFileSchema),
       })
       .optional(),
     methodSnapshotId: MethodSnapshotIdSchema.optional(),
@@ -797,6 +833,8 @@ export type MessageIntent = z.infer<typeof MessageIntentSchema>;
 export type Agent = z.infer<typeof AgentSchema>;
 export type AgentWorkState = z.infer<typeof AgentWorkStateSchema>;
 export type AgentTask = z.infer<typeof AgentTaskSchema>;
+export type UndoneFile = z.infer<typeof UndoneFileSchema>;
+export type UndoSkipped = z.infer<typeof UndoSkippedSchema>;
 export type AgentTaskState = z.infer<typeof AgentTaskStateSchema>;
 export type Ask = z.infer<typeof AskSchema>;
 export type AskState = z.infer<typeof AskStateSchema>;

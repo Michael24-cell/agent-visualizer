@@ -35,6 +35,7 @@ import {
   CreateFolderCommandSchema,
   TakeTaskCommandSchema,
   ReportTaskCommandSchema,
+  UndoTaskCommandSchema,
   TaskIdSchema,
   SetTrustCommandSchema,
   SetAgentModelCommandSchema,
@@ -665,6 +666,43 @@ export function registerProjectRoutes(
       );
       if (!result.ok) return reply.code(result.status).send(result.body);
       return result.value;
+    },
+  );
+
+  service.get(
+    '/api/projects/:projectId/tasks/:taskId/undo',
+    async (request, reply) => {
+      const params = ProjectParams.extend({
+        taskId: TaskIdSchema,
+      }).safeParse(request.params);
+      if (!params.success) return reply.code(400).send(invalid('undo'));
+      const result = await handleAsync(() =>
+        projects.previewUndo(params.data.projectId, params.data.taskId),
+      );
+      if (!result.ok) return reply.code(result.status).send(result.body);
+      return result.value;
+    },
+  );
+
+  service.post(
+    '/api/projects/:projectId/tasks/:taskId/undo',
+    async (request, reply) => {
+      const params = ProjectParams.extend({
+        taskId: TaskIdSchema,
+      }).safeParse(request.params);
+      const command = UndoTaskCommandSchema.safeParse(request.body);
+      if (!params.success || !command.success) {
+        return reply.code(400).send(invalid('undo'));
+      }
+      const result = await handleAsync(() =>
+        projects.undoTask(
+          params.data.projectId,
+          params.data.taskId,
+          command.data,
+        ),
+      );
+      if (!result.ok) return reply.code(result.status).send(result.body);
+      return { ...result.value.response, undo: result.value.result };
     },
   );
 

@@ -58,7 +58,9 @@ import {
   ChatGptAuthError,
 } from './chatgpt-auth.js';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { registerProjectRoutes } from './project-routes.js';
+import { Snapshots } from './snapshots.js';
 import {
   SESSION_COOKIE,
   clientAvailable,
@@ -206,6 +208,7 @@ export function createService(config: AppConfig) {
         ? { mode: 'inline' }
         : { mode: 'deferred', delayMs: config.replyDelayMs },
     ...runtimeOptions(config.runtime, chatgpt, config.modelPlanner ?? true),
+    snapshots: new Snapshots(join(config.dataDirectory, 'snapshots')),
   });
   // Runtime settings can change while running; this is the current one.
   let currentRuntime: RuntimeConfig = config.runtime;

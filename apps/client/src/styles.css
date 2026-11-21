@@ -7501,3 +7501,75 @@ button.change-title:hover {
 .account-other[open] summary::before {
   content: '▾';
 }
+
+/* Undo, in Review */
+.undo-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+.undo-confirm,
+.undo-done,
+.undo-error {
+  display: block;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+.undo-done {
+  border-color: rgba(98, 214, 167, 0.45);
+}
+.undo-confirm p,
+.undo-done p,
+.undo-error p {
+  margin: 0 0 6px;
+}
+.undo-error {
+  border-color: var(--coral);
+}
+.undo-files {
+  margin: 0 0 10px;
+  padding-left: 18px;
+}
+.undo-files li {
+  margin: 2px 0;
+}
+.undo-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.undo-message {
+  white-space: pre-line;
+}
+.undo-fine {
+  margin: 8px 0 0;
+  font-size: 11px;
+}
+.undo-note {
+  margin: 8px 0;
+  font-size: 12px;
+}
+.undo-tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 10px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.primary-action.small {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+.undo-panel .muted,
+.undo-note.muted {
+  color: var(--text-muted);
+}

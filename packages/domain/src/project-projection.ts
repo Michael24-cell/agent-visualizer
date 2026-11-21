@@ -1339,6 +1339,61 @@ export function applyProjectEvent(
       break;
     }
 
+    case 'task.snapshot_taken': {
+      const task = requireTask(next, event.payload.taskId);
+      const phase = event.payload.phase;
+      if (task.snapshots?.[phase]) {
+        throw new ProjectionError(
+          'duplicate_entity',
+          `Task ${task.id} already has a ${phase} snapshot.`,
+        );
+      }
+      if (phase === 'after' && !task.snapshots?.before) {
+        throw new ProjectionError(
+          'invalid_payload',
+          `Task ${task.id} has no before snapshot.`,
+        );
+      }
+      next.tasks[task.id] = {
+        ...task,
+        snapshots: {
+          ...task.snapshots,
+          [phase]: { tree: event.payload.tree, atSequence: event.sequence },
+        },
+      };
+      targets.task(task.id);
+      break;
+    }
+
+    case 'task.undone': {
+      const task = requireTask(next, event.payload.taskId);
+      if (task.state === 'working' || task.state === 'needs_you') {
+        throw new ProjectionError(
+          'state_mismatch',
+          `Task ${task.id} is still running.`,
+        );
+      }
+      if (!task.snapshots?.before || !task.snapshots.after) {
+        throw new ProjectionError(
+          'invalid_payload',
+          `Task ${task.id} has no snapshots to undo from.`,
+        );
+      }
+      const files = [
+        ...(task.undone?.files ?? []).filter(
+          (file) =>
+            !event.payload.files.some((other) => other.path === file.path),
+        ),
+        ...event.payload.files,
+      ];
+      next.tasks[task.id] = {
+        ...task,
+        undone: { at: event.occurredAt, files },
+      };
+      targets.task(task.id);
+      break;
+    }
+
     case 'task.tool_used': {
       const activity = event.payload.activity;
       assertProject(next, activity.projectId);

@@ -527,6 +527,7 @@ export function Workspace({
                 setView('chat');
               }}
               onOpenArtifact={(path) => openArtifact(path)}
+              onProject={updateProject}
             />
           </div>
         ) : null}

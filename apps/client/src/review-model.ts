@@ -1,5 +1,6 @@
 import {
   costOf,
+  type AgentTask,
   type PlanSectionId,
   type ProjectEvent,
   type ProjectResponse,
@@ -107,6 +108,35 @@ export interface ReviewChange {
   readonly said?: string;
   readonly check: 'passed' | 'failed' | 'none';
   readonly flags: readonly Flag[];
+  // Undo put this file back as it was before the task.
+  readonly undone?: boolean;
+}
+
+// Whether a task's changes can be undone, and if not, why — in words.
+export type UndoAvailability =
+  | { readonly kind: 'ready' }
+  | { readonly kind: 'running' }
+  | { readonly kind: 'none'; readonly reason: string };
+
+export function undoAvailability(task: AgentTask): UndoAvailability {
+  if (task.state === 'working' || task.state === 'needs_you') {
+    return { kind: 'running' };
+  }
+  if (!task.snapshots?.before) {
+    return {
+      kind: 'none',
+      reason:
+        'Undo was not available when this task ran, so there is no copy of the folder from before it.',
+    };
+  }
+  if (!task.snapshots.after) {
+    return {
+      kind: 'none',
+      reason:
+        'This task did not finish cleanly (the harness may have restarted), so Undo cannot tell which changes were its own.',
+    };
+  }
+  return { kind: 'ready' };
 }
 
 export interface ReviewSession {
@@ -123,6 +153,9 @@ export interface ReviewSession {
   // List price; undefined when a model is not in the table.
   readonly cost?: number;
   readonly onPlan: boolean;
+  readonly undo: UndoAvailability;
+  // Files Undo has put back or removed so far.
+  readonly undone: readonly string[];
 }
 
 export interface Review {
@@ -234,6 +267,9 @@ export function buildReview(
     const diff = output.diff ?? '';
     const rows = parseDiff(diff);
     const said = lastSaid.get(output.taskId);
+    const undone = task?.undone?.files.some(
+      (file) => file.path === output.location,
+    );
     changes.push({
       id: output.id,
       step: changes.length + 1,
@@ -251,6 +287,7 @@ export function buildReview(
       ...(said ? { said: said.slice(0, 600) } : {}),
       check,
       flags: flagsFor(output.location, diff, check, sharedPaths),
+      ...(undone ? { undone: true } : {}),
     });
   }
 
@@ -301,6 +338,8 @@ export function buildReview(
         },
         ...(cost !== undefined && usage.length ? { cost } : {}),
         onPlan: usage.some(([, t]) => t.provider === 'chatgpt'),
+        undo: undoAvailability(task),
+        undone: (task.undone?.files ?? []).map((file) => file.path),
       };
     });
 

@@ -26,6 +26,10 @@ import {
   type ProjectEventsPage,
   type ProjectListResponse,
   type ProjectResponse,
+  UndoPreviewSchema,
+  UndoResponseSchema,
+  type UndoPreview,
+  type UndoResponse,
 } from '@harness/contracts';
 
 export class ApiError extends Error {
@@ -701,4 +705,42 @@ export async function readCommitDiff(
       `/api/projects/${projectId}/review/commits/${encodeURIComponent(sha)}`,
     )
   ).json()) as { sha: string; files: CommitFile[] };
+}
+
+// --- Undo --------------------------------------------------------------------
+
+// What undoing a task would do now: files put back or removed, and the
+// ones that would be left alone and why. Changes nothing.
+export async function previewUndo(
+  projectId: string,
+  taskId: string,
+): Promise<UndoPreview> {
+  return UndoPreviewSchema.parse(
+    await (
+      await request(
+        `/api/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}/undo`,
+      )
+    ).json(),
+  );
+}
+
+export async function undoTask(
+  projectId: string,
+  taskId: string,
+  paths?: readonly string[],
+): Promise<UndoResponse> {
+  return UndoResponseSchema.parse(
+    await (
+      await request(
+        `/api/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}/undo`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            commandId: crypto.randomUUID(),
+            ...(paths ? { paths } : {}),
+          }),
+        },
+      )
+    ).json(),
+  );
 }

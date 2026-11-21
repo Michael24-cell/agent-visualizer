@@ -36,8 +36,8 @@ vocabulary, or what happened in earlier sessions.
    modes are for, once.
 4. **Projects cannot be renamed, archived, or deleted.** The list fills
    with "Hi", "hi", "Hi" and stays that way.
-5. **No way back.** An agent's change can be reviewed and questioned but
-   not undone. For a consumer this is the difference between trying it
+5. ~~**No way back.** An agent's change can be reviewed and questioned but
+   not undone.~~ _Fixed 2026-11-19: Undo from Review (see roadmap item 5)._ For a consumer this is the difference between trying it
    and trusting it.
 6. **You have to watch it.** No sound, no tab title change, no
    notification when an agent needs approval or finishes. `Refresh` is
@@ -188,6 +188,16 @@ Each is one reviewable change with tests.
    `report_task` with done or failed. Not yet tried with a real Claude
    Code session.
 5. **Undo from Review**: snapshot before write, revert a step.
+   _Built 2026-11-19:_ the folder is snapshotted before and after every
+   live or outside task into a private git store in the data folder
+   (`apps/service/src/snapshots.ts`; it never touches the folder's own
+   `.git`, and works in folders that are not repositories). Review →
+   Sessions → "Undo this task", or "Undo this file" on a step, first
+   shows what will be put back, removed, or left alone and why. Files
+   changed again since, or changed by another agent during the same
+   window, are left alone. Practice (simulated) tasks write nothing and
+   have no Undo. Bash-made changes are covered; a task interrupted by a
+   restart has no "after" snapshot and cannot be undone.
 6. **The model as Planner** on live runtimes, simulator as fallback.
    _Started 2026-11-18:_ drafting, revising and "go ahead" plans now ask
    the connected model (`apps/service/src/model-planner.ts`); any failure

@@ -17,6 +17,9 @@ import {
 } from './project-ids.js';
 import {
   ActivitySchema,
+  SnapshotTreeSchema,
+  UndoSkippedSchema,
+  UndoneFileSchema,
   AdapterProvenanceSchema,
   AgentModelSchema,
   AgentSchema,
@@ -246,6 +249,26 @@ export const ProjectEventSchema = z.discriminatedUnion('type', [
         .string()
         .regex(/^[0-9a-f]{7,40}$/)
         .optional(),
+    }),
+  ),
+  // The folder was snapshotted just before (or after) a task ran.
+  projectEvent(
+    'task.snapshot_taken',
+    z.strictObject({
+      taskId: TaskIdSchema,
+      phase: z.enum(['before', 'after']),
+      tree: SnapshotTreeSchema,
+    }),
+  ),
+  // Undo put files back as they were before the task. skipped says which
+  // it left alone and why; tree is the folder afterwards.
+  projectEvent(
+    'task.undone',
+    z.strictObject({
+      taskId: TaskIdSchema,
+      files: z.array(UndoneFileSchema).max(2_000),
+      skipped: z.array(UndoSkippedSchema).max(2_000),
+      tree: SnapshotTreeSchema.optional(),
     }),
   ),
   projectEvent('task.tool_used', z.strictObject({ activity: ActivitySchema })),

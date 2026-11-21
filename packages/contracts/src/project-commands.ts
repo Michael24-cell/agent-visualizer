@@ -22,6 +22,8 @@ import {
   PlanSectionIdSchema,
   ProjectSchema,
   TrustPolicySchema,
+  UndoSkippedSchema,
+  UndoneFileSchema,
 } from './project.js';
 
 // Every mutating command carries a client-generated commandId (for
@@ -114,6 +116,17 @@ export const ReportTaskCommandSchema = z.strictObject({
     .default([]),
   // What the tool says it changed; compared with what git shows.
   filesChanged: z.array(z.string().trim().min(1).max(500)).max(500).optional(),
+});
+
+// Put the files a task changed back as they were before it ran. paths
+// limits it to some of them.
+export const UndoTaskCommandSchema = z.strictObject({
+  commandId: CommandIdSchema,
+  paths: z
+    .array(z.string().trim().min(1).max(500))
+    .min(1)
+    .max(2_000)
+    .optional(),
 });
 
 export const CreateFolderCommandSchema = z.strictObject({
@@ -270,6 +283,23 @@ export const CommandResponseSchema = z.strictObject({
   project: ProjectResponseSchema,
 });
 
+// What Undo did: the files put back or removed, the ones left alone and
+// why, and the same in a sentence.
+export const UndoResponseSchema = z.strictObject({
+  receipt: CommandReceiptSchema,
+  project: ProjectResponseSchema,
+  undo: z.strictObject({
+    files: z.array(UndoneFileSchema),
+    skipped: z.array(UndoSkippedSchema),
+    message: z.string().min(1),
+  }),
+});
+
+export const UndoPreviewSchema = z.strictObject({
+  files: z.array(UndoneFileSchema),
+  skipped: z.array(UndoSkippedSchema),
+});
+
 export const ProjectListItemSchema = z.strictObject({
   project: ProjectSchema,
   summary: ProjectSummarySchema,
@@ -368,6 +398,9 @@ export type ArchiveProjectCommand = z.infer<typeof ArchiveProjectCommandSchema>;
 export type CreateFolderCommand = z.infer<typeof CreateFolderCommandSchema>;
 export type TakeTaskCommand = z.infer<typeof TakeTaskCommandSchema>;
 export type ReportTaskCommand = z.output<typeof ReportTaskCommandSchema>;
+export type UndoTaskCommand = z.infer<typeof UndoTaskCommandSchema>;
+export type UndoResponse = z.infer<typeof UndoResponseSchema>;
+export type UndoPreview = z.infer<typeof UndoPreviewSchema>;
 export type SetTrustCommand = z.infer<typeof SetTrustCommandSchema>;
 export type MethodResetCommand = z.infer<typeof MethodResetCommandSchema>;
 export type PlanSectionCommand = z.infer<typeof PlanSectionCommandSchema>;

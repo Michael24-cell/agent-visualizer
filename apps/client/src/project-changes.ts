@@ -173,6 +173,20 @@ export function buildChanges(events: readonly ProjectEvent[]): ChangeEntry[] {
           title: `${event.payload.client} took “${taskTitles.get(event.payload.taskId) ?? 'a task'}”`,
         });
         break;
+      case 'task.undone': {
+        const count = event.payload.files.length;
+        entries.push({
+          ...base,
+          kind: 'task',
+          title: `Undid ${count} ${count === 1 ? 'file' : 'files'} from “${taskTitles.get(event.payload.taskId) ?? 'a task'}”`,
+          ...(event.payload.skipped.length
+            ? {
+                detail: `Left as is: ${event.payload.skipped.map((item) => item.path).join(', ')}`,
+              }
+            : {}),
+        });
+        break;
+      }
       case 'task.state_changed': {
         const title = taskTitles.get(event.payload.taskId) ?? 'a task';
         if (event.payload.to === 'working') break;
