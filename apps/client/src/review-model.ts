@@ -154,6 +154,9 @@ export interface ReviewSession {
   readonly cost?: number;
   readonly onPlan: boolean;
   readonly undo: UndoAvailability;
+  // Input tokens on the first model turn: what getting this agent up to
+  // speed cost (instructions, catch-up notes, the first files it read).
+  readonly firstTurnInput?: number;
   // Files Undo has put back or removed so far.
   readonly undone: readonly string[];
 }
@@ -291,6 +294,14 @@ export function buildReview(
     });
   }
 
+  const firstTurn = new Map<string, number>();
+  for (const event of ordered) {
+    if (event.type !== 'task.usage_reported') continue;
+    if (!firstTurn.has(event.payload.taskId)) {
+      firstTurn.set(event.payload.taskId, event.payload.inputTokens);
+    }
+  }
+
   const sessions: ReviewSession[] = Object.values(projection.tasks)
     .sort((a, b) => a.createdAtSequence - b.createdAtSequence)
     .map((task) => {
@@ -339,6 +350,9 @@ export function buildReview(
         ...(cost !== undefined && usage.length ? { cost } : {}),
         onPlan: usage.some(([, t]) => t.provider === 'chatgpt'),
         undo: undoAvailability(task),
+        ...(firstTurn.has(task.id)
+          ? { firstTurnInput: firstTurn.get(task.id)! }
+          : {}),
         undone: (task.undone?.files ?? []).map((file) => file.path),
       };
     });

@@ -332,6 +332,30 @@ describe('buildReview', () => {
     expect(first!.changes.map((change) => change.step)).toEqual([1, 2]);
     expect(second).toMatchObject({ onPlan: true, cost: 0 });
   });
+
+  it("records what the agent's first turn read, to show what starting it cost", () => {
+    const turn = (sequence: number, inputTokens: number) =>
+      ({
+        sequence,
+        occurredAt: at(sequence),
+        type: 'task.usage_reported',
+        payload: {
+          taskId: 'task_1',
+          agentId: 'agent_a',
+          modelId: 'claude-sonnet-5',
+          provider: 'anthropic',
+          inputTokens,
+          outputTokens: 10,
+        },
+      }) as unknown as ProjectEvent;
+    const { sessions } = buildReview(project(), [
+      turn(2, 12_000),
+      ...EVENTS,
+      turn(9, 40_000),
+    ]);
+    expect(sessions[0]!.firstTurnInput).toBe(12_000);
+    expect(sessions[1]!.firstTurnInput).toBeUndefined();
+  });
 });
 
 describe('parseDiff', () => {

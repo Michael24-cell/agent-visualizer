@@ -118,6 +118,7 @@ import { extname } from 'node:path';
 import { insideFolder } from '@harness/runtime-openai';
 import type { z } from 'zod';
 import { renderBrief } from './brief.js';
+import { catchUp } from './catch-up.js';
 import type { Snapshots } from './snapshots.js';
 import {
   describeSelectorSources,
@@ -361,15 +362,6 @@ export interface UndoResult {
   readonly skipped: readonly UndoSkipped[];
   readonly message: string;
 }
-
-const OVERVIEW_LABELS: Record<string, string> = {
-  goal: 'Goal',
-  scope: 'Scope',
-  constraints: 'Constraints',
-  doneMeans: 'Done means',
-  checks: 'Checks',
-  audience: 'Audience',
-};
 
 export interface OutsideTake {
   readonly status:
@@ -950,8 +942,10 @@ export class ProjectService {
         : {}),
     };
 
-    const start = () =>
-      this.runner(
+    const start = () => {
+      // Caught up on the project as it is when the run actually starts.
+      const context = catchUp(this.requireProjection(projectId), task);
+      return this.runner(
         {
           cwd: repository.path,
           model: agentModel(agent),
@@ -959,8 +953,9 @@ export class ProjectService {
             projectName: projection.project.name,
             agentName: agent.name,
             method: snapshot?.resolved,
+            overview: context.overview,
           }),
-          prompt: buildTaskPrompt(task),
+          prompt: buildTaskPrompt(task, context),
           documents,
           ...(agent.endpointModel
             ? { endpointModel: agent.endpointModel }
@@ -971,6 +966,7 @@ export class ProjectService {
         },
         { emit, ask },
       );
+    };
     const run = this.snapshots
       ? this.withSnapshots(projectId, task.id, repository.path, start)
       : start();
@@ -3675,24 +3671,7 @@ export class ProjectService {
     task: AgentTask,
     status: 'taken' | 'continuing',
   ): OutsideTake {
-    const overview = Object.entries(projection.brief.fields).flatMap(
-      ([id, field]) => {
-        const value = (field as { value?: unknown }).value;
-        return typeof value === 'string' && value.trim()
-          ? [`${OVERVIEW_LABELS[id] ?? id}: ${value.trim()}`]
-          : [];
-      },
-    );
-    const upstream = task.dependsOn.flatMap((id) => {
-      const done = projection.tasks[id];
-      if (!done) return [];
-      const output = Object.values(projection.outputs)
-        .filter(
-          (candidate) => candidate.taskId === id && candidate.kind === 'report',
-        )
-        .sort((a, b) => b.producedAtSequence - a.producedAtSequence)[0];
-      return [`${done.title}${output ? ` — ${output.digest}` : ''}`];
-    });
+    const context = catchUp(projection, task);
     return {
       status,
       message:
@@ -3709,8 +3688,7 @@ export class ProjectService {
       brief: outsideBrief(task, {
         projectName: projection.project.name,
         folder: projection.project.repository?.path ?? '',
-        overview,
-        upstream,
+        ...context,
       }),
     };
   }

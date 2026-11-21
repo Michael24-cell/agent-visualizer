@@ -160,6 +160,21 @@ working on the same project:
 | With a folder chosen, the first request goes straight to one agent and skips the Planner. | Open: a product choice to revisit.                                      |
 | Practice agents need "Next step" clicks; nothing on screen says why.                      | Open.                                                                   |
 
+## Scale and efficiency, 2026-11-20
+
+Priority from here: any number of agents, any coding model or outside
+tool, at the lowest cost. Measured with `npm run bench:scale`.
+
+| Item                                                      | State                                                                                                                                                                                                                                                    |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Per-step cost grew with project size (209 ms at 60 tasks) | Fixed: 3.3 ms (`f9716cd`)                                                                                                                                                                                                                                |
+| New agents started knowing only their task                | Fixed: Overview in the cached system prompt, handoff notes on the tasks it builds on and recent work, capped at ~1,500 tokens, no model call (`apps/service/src/catch-up.ts`); same notes in the MCP brief; Review shows each session's first-turn input |
+| Live project keeps every diff and tool use forever        | Next: summarise finished tasks, keep detail in the log                                                                                                                                                                                                   |
+| Browser re-downloads the whole project on each change     | Open                                                                                                                                                                                                                                                     |
+| Agents share one folder                                   | Open: worktree per agent                                                                                                                                                                                                                                 |
+| Two Claude Code windows get the same task                 | Open: per-session identity in MCP                                                                                                                                                                                                                        |
+| No cap on agents running at once                          | Open: limit and queue                                                                                                                                                                                                                                    |
+
 ## The order from here
 
 Each is one reviewable change with tests.

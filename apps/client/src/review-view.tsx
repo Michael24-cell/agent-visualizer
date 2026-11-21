@@ -7,6 +7,7 @@ import {
 } from 'react';
 import {
   PLAN_SECTIONS,
+  formatTokens,
   formatUsd,
   type MessageContext,
   type ProjectEvent,
@@ -1000,6 +1001,14 @@ function SessionDetail({
         <p className="review-when">
           {time(session.startedAt)}
           {session.endedAt ? ` → ${time(session.endedAt)}` : ' → still going'}
+        </p>
+      ) : null}
+      {session.firstTurnInput !== undefined ? (
+        <p
+          className="review-when"
+          title="Input tokens on the agent's first model turn: its instructions, the catch-up notes on earlier work, and whatever it read first. Lower is cheaper to start."
+        >
+          Getting started read {formatTokens(session.firstTurnInput)} tokens
         </p>
       ) : null}
       {undo}

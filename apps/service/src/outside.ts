@@ -183,17 +183,21 @@ export function outsideBrief(
     readonly folder: string;
     readonly overview: readonly string[];
     readonly upstream: readonly string[];
+    readonly recent?: readonly string[];
   },
 ): string {
   const list = (label: string, items: readonly string[]) =>
     items.length
       ? `${label}:\n${items.map((item) => `- ${item}`).join('\n')}\n\n`
       : '';
+  const notes = (label: string, items: readonly string[]) =>
+    items.length ? `${label}:\n${items.join('\n')}\n\n` : '';
   return (
     `Task: ${task.title}\n\n${task.objective}\n\n` +
     `Project: ${context.projectName}\nFolder: ${context.folder}\n\n` +
     list('Overview', context.overview) +
-    list('Done before this', context.upstream) +
+    notes('Done before this (what you build on)', context.upstream) +
+    notes('Recently finished elsewhere in this project', context.recent ?? []) +
     list('Scope', task.scope) +
     list('Expected outputs', task.expectedOutputs) +
     list('Checks that must pass', task.requiredChecks) +
