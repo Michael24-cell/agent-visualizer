@@ -301,6 +301,30 @@ describe('live pane', () => {
     );
   });
 
+  it('says when a task is waiting for another to finish in the folder', () => {
+    const working = project('working');
+    const waiting = ProjectResponseSchema.parse({
+      ...working,
+      waitingTasks: [{ taskId: 'task_1' }],
+    });
+    vi.mocked(readMessages).mockResolvedValue(
+      page({ messages: [], newerCursor: 0 }),
+    );
+    render(
+      <LivePane
+        project={waiting}
+        target={liveTargets(waiting).find((t) => t.kind === 'agent')!}
+        canClose={false}
+        onProject={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    const chip = screen.getByText('Waiting for another task');
+    expect(chip.getAttribute('title')).toContain(
+      'This task starts on its own when another task finishes.',
+    );
+  });
+
   it("shows a compacted task's steps again on request", async () => {
     const working = project('working');
     const task = working.projection.tasks['task_1']!;

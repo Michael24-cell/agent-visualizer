@@ -36,17 +36,19 @@ function setup() {
   mkdirSync(join(root, 'repo'));
   const database = openHarnessDatabase(join(root, 'test.db'));
   const store = new SqliteProjectStore(database.database);
-  const sinks: ((intents: AgentStepIntent[]) => boolean)[] = [];
+  // Runs take turns in the folder; each is driven, then ended.
+  const sinks: {
+    emit: (intents: AgentStepIntent[]) => boolean;
+    end: () => void;
+  }[] = [];
   const service = new ProjectService(store, {
     folders: { root },
     runtime: { mode: 'live' },
     runner: (_input, sink) => {
-      sinks.push((intents) => sink.emit(intents));
-      return {
-        done: new Promise(() => undefined),
-        stop() {},
-        send: () => false,
-      };
+      let end!: () => void;
+      const done = new Promise<void>((resolve) => (end = resolve));
+      sinks.push({ emit: (intents) => sink.emit(intents), end });
+      return { done, stop: () => end(), send: () => false };
     },
   });
   const projectId = service.createProject(
@@ -139,23 +141,28 @@ describe('compaction', () => {
           }),
         );
       }
-      await Promise.resolve();
-      for (let n = 0; n < 2; n += 1) {
-        for (const emit of sinks) emit(turn(t, n));
+      for (let a = 0; a < AGENTS; a += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const run = sinks[a]!;
+        for (let n = 0; n < 2; n += 1) run.emit(turn(t, n));
+        // What the task did, while the live project still has it.
+        const projection = service.getProject(projectId).projection;
+        const task = Object.values(projection.tasks).find(
+          (candidate) =>
+            candidate.state === 'working' &&
+            !before.has(candidate.id) &&
+            projection.agents[candidate.agentId]?.currentTaskId ===
+              candidate.id &&
+            Object.values(projection.outputs).some(
+              (o) => o.taskId === candidate.id,
+            ),
+        )!;
+        before.set(task.id, service.taskDetail(projectId, task.id));
+        beforeFacts.set(task.id, facts(projection, task.id));
+        run.emit([{ kind: 'fail', reason: `Task ${t + 1} over.` }]);
+        run.end();
       }
-      // What each task did, while the live project still has it.
-      for (const task of Object.values(
-        service.getProject(projectId).projection.tasks,
-      )) {
-        if (!before.has(task.id))
-          before.set(task.id, service.taskDetail(projectId, task.id));
-        beforeFacts.set(
-          task.id,
-          facts(service.getProject(projectId).projection, task.id),
-        );
-      }
-      for (const emit of sinks)
-        emit([{ kind: 'fail', reason: `Task ${t + 1} over.` }]);
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
 
     const projection = service.getProject(projectId).projection;

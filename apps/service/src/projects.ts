@@ -116,7 +116,7 @@ import {
 } from '@harness/runtime-claude';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
-import { extname } from 'node:path';
+import { extname, resolve } from 'node:path';
 import { insideFolder } from '@harness/runtime-openai';
 import type { z } from 'zod';
 import { renderBrief } from './brief.js';
@@ -422,6 +422,12 @@ export class ProjectService {
     string,
     { readonly run: LiveTask; readonly projectId: ProjectId }
   >();
+  // One writing task per folder at a time, since agents edit it in place.
+  // Folder → the task holding it, until its run has fully settled
+  // (including the snapshot Undo takes after it). Tasks ready to run but
+  // waiting for their folder: task id → project.
+  private readonly heldFolders = new Map<string, string>();
+  private readonly waiting = new Map<string, ProjectId>();
   private readonly askWaiters = new Map<
     string,
     (decision: 'approved' | 'denied') => void
@@ -510,6 +516,39 @@ export class ProjectService {
       if (threadId) working.push(threadId);
     }
     return [...new Set([...replying, ...working])];
+  }
+
+  // Tasks in this project waiting for their folder, and on which task.
+  private waitingTasks(
+    projection: ProjectProjection,
+  ): ProjectResponse['waitingTasks'] {
+    const waiting: ProjectResponse['waitingTasks'] = [];
+    for (const [taskId, projectId] of this.waiting) {
+      if (projectId !== projection.projectId) continue;
+      const task = projection.tasks[taskId];
+      if (!task) continue;
+      const blocker = this.folderHolder(projection);
+      waiting.push({
+        taskId: task.id,
+        ...(blocker ? { behindTaskId: blocker as AgentTask['id'] } : {}),
+      });
+    }
+    return waiting;
+  }
+
+  // The task working in a project's folder, if any: one of Harness's own
+  // runs (in any project using that folder) or a task an outside tool
+  // has taken in this project. An outside tool reports every uncommitted
+  // change in the folder as its own, so it must not share the folder
+  // either.
+  private folderHolder(projection: ProjectProjection): string | undefined {
+    const folder = projection.project.repository?.path;
+    if (!folder) return undefined;
+    const held = this.heldFolders.get(resolve(folder));
+    if (held) return held;
+    return Object.values(projection.tasks).find(
+      (task) => task.outside?.takenAt && task.state === 'working',
+    )?.id;
   }
 
   // --- Reads ---------------------------------------------------------------
@@ -649,6 +688,7 @@ export class ProjectService {
       busyThreadIds: this.busyThreadIds(
         projection.projectId,
       ) as ProjectResponse['busyThreadIds'],
+      waitingTasks: this.waitingTasks(projection),
       runtime: this.runtime,
     };
   }
@@ -731,7 +771,7 @@ export class ProjectService {
   // After every command: start a run for each task that is now working
   // without one, stop runs whose task is no longer in progress, and
   // release permission waits whose ask was decided.
-  private reconcileLiveRuns(projectId: ProjectId) {
+  private reconcileLiveRuns(projectId: ProjectId, justEnded?: string) {
     const projection = this.requireProjection(projectId);
     for (const [askId, resolve] of [...this.askWaiters.entries()]) {
       const ask = projection.asks[askId];
@@ -748,18 +788,50 @@ export class ProjectService {
         this.liveRuns.delete(taskId);
       }
     }
-    for (const agent of Object.values(projection.agents)) {
-      const task = agent.currentTaskId
-        ? projection.tasks[agent.currentTaskId]
-        : undefined;
-      if (
-        !task ||
-        task.outside ||
-        task.state !== 'working' ||
-        this.liveRuns.has(task.id)
+    for (const [taskId, owner] of [...this.waiting]) {
+      if (owner !== projectId) continue;
+      if (projection.tasks[taskId]?.state !== 'working')
+        this.waiting.delete(taskId);
+    }
+    // Oldest first, so tasks get the folder in the order they were given.
+    const ready = Object.values(projection.agents)
+      .map((agent) =>
+        agent.currentTaskId
+          ? { agent, task: projection.tasks[agent.currentTaskId] }
+          : undefined,
       )
+      .filter(
+        (entry): entry is { agent: Agent; task: AgentTask } =>
+          !!entry?.task &&
+          !entry.task.outside &&
+          entry.task.state === 'working' &&
+          entry.task.id !== justEnded &&
+          !this.liveRuns.has(entry.task.id),
+      )
+      .sort((a, b) => a.task.createdAtSequence - b.task.createdAtSequence);
+    for (const { agent, task } of ready) {
+      if (this.folderHolder(projection)) {
+        this.waiting.set(task.id, projectId);
         continue;
+      }
+      this.waiting.delete(task.id);
       this.startLiveRun(projectId, agent, task);
+    }
+  }
+
+  // A folder came free: start whatever was waiting for it, in any
+  // project that shares it.
+  // The run that just ended is not restarted here even if its task is
+  // still marked working; the next command decides that, as before.
+  private startWaiting(justEnded: string): void {
+    for (const projectId of new Set(this.waiting.values())) {
+      try {
+        this.reconcileLiveRuns(projectId, justEnded);
+      } catch {
+        // A project that cannot be read any more has nothing to start.
+        for (const [taskId, owner] of [...this.waiting])
+          if (owner === projectId) this.waiting.delete(taskId);
+      }
     }
   }
 
@@ -985,11 +1057,20 @@ export class ProjectService {
     const run = this.snapshots
       ? this.withSnapshots(projectId, task.id, repository.path, start)
       : start();
+    const folder = resolve(repository.path);
     this.liveRuns.set(task.id, { run, projectId });
-    void run.done.finally(() => {
-      if (this.liveRuns.get(task.id)?.run === run)
-        this.liveRuns.delete(task.id);
-    });
+    this.heldFolders.set(folder, task.id);
+    // Settles after the run and its closing snapshot, even if the run was
+    // stopped and dropped from liveRuns earlier.
+    void run.done
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.liveRuns.get(task.id)?.run === run)
+          this.liveRuns.delete(task.id);
+        if (this.heldFolders.get(folder) !== task.id) return;
+        this.heldFolders.delete(folder);
+        this.startWaiting(task.id);
+      });
   }
 
   // Snapshots the folder, starts the run, and snapshots it again once
@@ -3569,6 +3650,19 @@ export class ProjectService {
         task.state === 'working',
     );
     if (mine) return this.outsideOffer(before, mine, 'continuing');
+
+    // One task works in the folder at a time.
+    const holderId = this.folderHolder(before);
+    const holder = holderId ? before.tasks[holderId] : undefined;
+    if (holder) {
+      const who = holder.outside?.takenAt
+        ? holder.outside.client
+        : (before.agents[holder.agentId]?.name ?? 'Another agent');
+      return {
+        status: 'waiting',
+        message: `${who} is working in this folder on "${holder.title}". Only one task works in a folder at a time; call next_task again when it finishes.`,
+      };
+    }
 
     const ready = ordered.find(
       (task) => task.state === 'working' && !task.outside?.takenAt,

@@ -7615,6 +7615,15 @@ button.change-title:hover {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.pane-queued {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
 .pane-spend.is-near {
   border-color: var(--warning);
   color: var(--warning);

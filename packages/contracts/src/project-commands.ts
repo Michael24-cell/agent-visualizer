@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TaskIdSchema } from './ids.js';
 import { CapabilityCategorySchema } from './experience.js';
 import { ProjectEventSchema } from './project-events.js';
 import {
@@ -287,6 +288,16 @@ export const ProjectResponseSchema = z.strictObject({
   // Threads whose reply is still being produced. Runtime state, not part
   // of the event stream: it is empty again after a restart.
   busyThreadIds: z.array(ThreadIdSchema).default([]),
+  // Tasks ready to run but waiting for another task to finish in the
+  // same folder (one writing task per folder at a time). Runtime state.
+  waitingTasks: z
+    .array(
+      z.strictObject({
+        taskId: TaskIdSchema,
+        behindTaskId: TaskIdSchema.optional(),
+      }),
+    )
+    .default([]),
   runtime: RuntimeInfoSchema.default({ mode: 'simulated' }),
 });
 

@@ -962,6 +962,19 @@ export function LivePane({
     spendLimit !== undefined &&
     taskSpend !== undefined &&
     taskSpend.usd >= spendLimit * 0.8;
+  // Ready, but another task is working in the same folder first.
+  const waitingEntry = currentTask
+    ? project.waitingTasks.find((entry) => entry.taskId === currentTask.id)
+    : undefined;
+  const waitingBehind = waitingEntry?.behindTaskId
+    ? project.projection.tasks[waitingEntry.behindTaskId]
+    : undefined;
+  const waitingFor = waitingEntry
+    ? waitingBehind
+      ? (project.projection.agents[waitingBehind.agentId]?.name ??
+        'another agent')
+      : 'another task'
+    : undefined;
   // Done by an agent tool outside the harness, through the MCP server.
   const outside =
     canStop && currentTask?.outside ? currentTask.outside : undefined;
@@ -1107,6 +1120,14 @@ export function LivePane({
               : `Ready for ${outside.client}`}
           </span>
         ) : null}
+        {waitingFor ? (
+          <span
+            className="pane-queued"
+            title={`Agents edit the folder directly, so one works in it at a time. This task starts on its own when ${waitingFor} finishes${waitingBehind ? ` "${waitingBehind.title}"` : ''}.`}
+          >
+            Waiting for {waitingFor}
+          </span>
+        ) : null}
         {taskSpend && taskSpend.tokens > 0 ? (
           <span
             className={`pane-spend${nearLimit ? ' is-near' : ''}`}
@@ -1126,7 +1147,9 @@ export function LivePane({
         {work ? (
           <span className={`pane-state work-${work}`}>
             {workLabels[work]}
-            {work === 'working' && elapsed ? ` · ${elapsed}` : ''}
+            {work === 'working' && elapsed && !waitingFor
+              ? ` · ${elapsed}`
+              : ''}
             {work === 'working' && lastTool ? ` · ${lastTool}` : ''}
           </span>
         ) : null}

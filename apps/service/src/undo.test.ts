@@ -330,7 +330,7 @@ describe('undo from Review', () => {
     await expect(undo('task_nope')).rejects.toBeInstanceOf(ProjectCommandError);
   });
 
-  it('skips a file another agent changed while the task ran', async () => {
+  it("leaves a later task's file alone: it waited for the folder", async () => {
     const { startTask, undo, read, service, projectId, secondThread } = setup();
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
@@ -338,7 +338,6 @@ describe('undo from Review', () => {
       (cwd) => writeFileSync(join(cwd, 'README.md'), '# Shop v2\n'),
       { gate },
     );
-    // Wait for the first run to have started and made its change.
     while (read('README.md') !== '# Shop v2\n') {
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
@@ -355,22 +354,19 @@ describe('undo from Review', () => {
         { kind: 'fail', reason: 'Test run over.' },
       ],
     });
+    // The second task waits while the first works in the folder.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(read('invoices.ts')).toBeUndefined();
+    expect(service.getProject(projectId).waitingTasks).toHaveLength(1);
+    release();
     while (read('invoices.ts') === undefined) {
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    release();
     await service.whenIdle(projectId);
 
     const { result } = await undo(first);
     expect(result.files).toEqual([{ path: 'README.md', action: 'restored' }]);
-    expect(result.skipped).toEqual([
-      {
-        path: 'invoices.ts',
-        reason:
-          'Backend orchestration also changed it while this task ran; undo that task instead.',
-      },
-    ]);
+    expect(result.skipped).toEqual([]);
     expect(read('invoices.ts')).toBe('x\n');
   });
 });

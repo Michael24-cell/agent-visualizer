@@ -21,15 +21,23 @@ const root = mkdtempSync(join(tmpdir(), 'harness-bench-'));
 mkdirSync(join(root, 'repo'));
 const database = openHarnessDatabase(join(root, 'bench.db'));
 const store = new SqliteProjectStore(database.database);
-const sinks: ((intents: AgentStepIntent[]) => boolean)[] = [];
+// One task works in the folder at a time, so runs take turns: each is
+// driven through its turns, then ended, and the next one starts.
+const sinks: {
+  emit: (intents: AgentStepIntent[]) => boolean;
+  end: () => void;
+}[] = [];
 const service = new ProjectService(store, {
   folders: { root },
   runtime: { mode: 'live' },
   runner: (_input, sink) => {
-    sinks.push((intents) => sink.emit(intents));
-    return { done: new Promise(() => undefined), stop() {}, send: () => false };
+    let end!: () => void;
+    const done = new Promise<void>((resolve) => (end = resolve));
+    sinks.push({ emit: (intents) => sink.emit(intents), end });
+    return { done, stop: () => end(), send: () => false };
   },
 });
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const created = service.createProject(
   CreateProjectCommandSchema.parse({
     commandId: randomUUID(),
@@ -93,15 +101,18 @@ for (let t = 0; t < TASKS; t += 1) {
       }),
     );
   }
-  for (let n = 0; n < TURNS; n += 1) {
-    for (const emit of sinks) {
+  for (let a = 0; a < AGENTS; a += 1) {
+    await settle();
+    const run = sinks[a]!;
+    for (let n = 0; n < TURNS; n += 1) {
       const start = performance.now();
-      emit(turn(t, n));
+      run.emit(turn(t, n));
       stepTimes.push(performance.now() - start);
     }
+    run.emit([{ kind: 'fail', reason: 'Bench task over.' }]);
+    run.end();
   }
-  for (const emit of sinks)
-    emit([{ kind: 'fail', reason: 'Bench task over.' }]);
+  await settle();
   const projection = service.getProject(projectId);
   const json = JSON.stringify(projection);
   const recent = stepTimes.slice(-AGENTS * TURNS);

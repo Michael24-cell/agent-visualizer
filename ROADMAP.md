@@ -32,9 +32,10 @@ you already use.
       versions of a file, which Undo reads to see whether another agent
       changed that file at the same time. Keep both facts.
       _Done when:_ tests compare Map, Review and Undo before and after.
-- [ ] **One writing task per folder at a time, others queue.** Agents share
-      one folder today and nothing limits how many write to it.
-      _Done when:_ ten tasks started at once finish without overlapping.
+- [x] **One writing task per folder at a time, others queue.** A waiting
+      task says who it waits on and starts on its own. Outside tools count
+      too: `next_task` says to try again while the folder is busy, since an
+      outside tool reports every uncommitted change as its own.
 - [ ] **Real-model smoke test**: one small project end to end on Claude, on
       ChatGPT and on an open model. Needs a go-ahead; it spends allowance.
 
@@ -57,7 +58,24 @@ you already use.
 - [ ] **Write the architecture down**: one page with a diagram covering events,
       adapters, MCP, approvals, evidence, cost and the trust boundary.
 
-## 3. Safe and clean to publish
+## 3. What you see and touch
+
+The screens that make the four things obvious. Plain words, one place for
+each thing, nothing on screen that does not help you decide or act.
+
+- [ ] **Usage.** One view: tokens and cost over time, per agent and per
+      task, with the limit marked. Today it is a chip on each pane.
+- [ ] **Edit artifacts and the plan cleanly.** Edit in place, see what
+      changed and who changed it (you or an agent), undo an edit.
+- [ ] **Rules it learns.** When an agent learns how something works ("this
+      site needs X before Y"), it proposes a rule; you accept it into one
+      Rules artifact the next agents read. Easy to find, short, editable.
+- [ ] **Plan check-ins.** After a stretch of work, suggest updating the plan
+      from what was done; you accept or ignore it.
+- [ ] **Design pass.** One visual language across Home, workspace, Map,
+      Review and Usage. Tested by someone seeing it cold.
+
+## 4. Safe and clean to publish
 
 The repository is already public, so these apply now.
 
@@ -75,7 +93,7 @@ The repository is already public, so these apply now.
       protection and Dependabot. All are empty or off.
 - [ ] **SECURITY.md and CONTRIBUTING.md**, short.
 
-## 4. Release
+## 5. Release
 
 - [ ] One browser end-to-end test in CI: plan, approve, run, review, undo.
 - [ ] CI on macOS as well as Linux.
