@@ -10,7 +10,7 @@ import {
   ProjectResponseSchema,
   type ProjectResponse,
 } from '@harness/contracts';
-import { postMessage, readMessages, stopAgent } from './api';
+import { postMessage, readMessages, readTaskDetail, stopAgent } from './api';
 import { liveTargets } from './live';
 import { LivePane } from './live-pane';
 
@@ -27,6 +27,7 @@ vi.mock('./api', () => ({
   postMessage: vi.fn(),
   readMessages: vi.fn(),
   readProject: vi.fn(),
+  readTaskDetail: vi.fn(),
   stopAgent: vi.fn(),
 }));
 
@@ -298,6 +299,92 @@ describe('live pane', () => {
     expect(chip.getAttribute('title')).toBe(
       'This task so far: $0.800 at list price · 400k tokens. It stops at $1.00.',
     );
+  });
+
+  it("shows a compacted task's steps again on request", async () => {
+    const working = project('working');
+    const task = working.projection.tasks['task_1']!;
+    const output = {
+      id: 'output_1',
+      projectId: 'project_x',
+      agentId: 'agent_a',
+      taskId: 'task_1',
+      kind: 'diff',
+      title: 'form.tsx',
+      digest: 'Edited.',
+      location: 'form.tsx',
+      producedAtSequence: 7,
+    };
+    const finished = ProjectResponseSchema.parse({
+      ...working,
+      projection: {
+        ...working.projection,
+        agents: {
+          agent_a: {
+            ...working.projection.agents['agent_a']!,
+            work: 'idle',
+            currentTaskId: undefined,
+          },
+        },
+        tasks: {
+          task_1: {
+            ...task,
+            state: 'done',
+            endedAtSequence: 9,
+            compacted: {
+              activities: 1,
+              diffs: 1,
+              checks: 0,
+              outputs: 0,
+              atSequence: 20,
+            },
+          },
+        },
+        // The live project keeps the output, without its diff.
+        outputs: { output_1: output },
+        lastSequence: 20,
+        lastEventId: 'event_20',
+      },
+      summary: { ...working.summary, lastSequence: 20 },
+    });
+    vi.mocked(readMessages).mockResolvedValue(
+      page({ messages: [], newerCursor: 0 }),
+    );
+    vi.mocked(readTaskDetail).mockResolvedValue({
+      activities: [
+        {
+          id: 'activity_1',
+          projectId: 'project_x',
+          agentId: 'agent_a',
+          taskId: 'task_1',
+          tool: 'Read',
+          target: 'form-notes.md',
+          atSequence: 6,
+        },
+      ],
+      outputs: [{ ...output, diff: '@@ -1 +1 @@\n-a\n+b' }],
+      checks: [],
+    } as never);
+    render(
+      <LivePane
+        project={finished}
+        target={liveTargets(finished).find((t) => t.kind === 'agent')!}
+        canClose={false}
+        onProject={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    expect(
+      await screen.findByText(
+        '1 step and 1 diff put away to keep the project fast',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('form-notes.md')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Show' }));
+    expect(await screen.findByText('form-notes.md')).toBeTruthy();
+    expect(readTaskDetail).toHaveBeenCalledWith('project_x', 'task_1');
+    expect(screen.queryByText(/put away/)).toBeNull();
+    expect(screen.getByText('+1 −1 · show diff')).toBeTruthy();
   });
 
   it('offers Stop only while the agent is working and sends the agent sequence', async () => {

@@ -1,0 +1,90 @@
+# Roadmap to v0.1
+
+**Goal:** a stranger can clone this, run it, and see it do four things well.
+Nothing new is added until this list is done.
+
+## What v0.1 is
+
+A local app for planning, watching and checking the work of coding agents
+you already use.
+
+1. **Plan.** Say what you want; get a short plan you can edit and approve.
+2. **Run.** Agents do it here (Claude, ChatGPT plan, any OpenAI-compatible
+   model), or Claude Code, Codex or Cursor does it through MCP.
+3. **Check.** See every change, whether its checks passed, and undo it.
+4. **Control cost.** See what each task used, stop at a limit, and start new
+   agents from short notes instead of rereading the project.
+
+## Already in place (checked 2026-11-23)
+
+- CI is green on the last pushed commit; locally 53 test files, 317 tests.
+- A fresh clone of `dab8fdd` installs, builds and starts.
+- The API refuses calls with no session (401) or a foreign origin (403), and
+  `connection.json` is readable only by its owner.
+- The MCP server answers a handshake, lists its tools and runs one.
+- No keys found in tracked files or history; no `.env` was ever committed.
+
+## 1. Make what is built correct
+
+- [x] **Fix compaction before committing it.** It drops earlier check runs, so
+      a task that failed then passed shows "1 passed" instead of "1 passed, 1
+      failed" on Map, and 1/1 instead of 1/2 in Review. It also drops earlier
+      versions of a file, which Undo reads to see whether another agent
+      changed that file at the same time. Keep both facts.
+      _Done when:_ tests compare Map, Review and Undo before and after.
+- [ ] **One writing task per folder at a time, others queue.** Agents share
+      one folder today and nothing limits how many write to it.
+      _Done when:_ ten tasks started at once finish without overlapping.
+- [ ] **Real-model smoke test**: one small project end to end on Claude, on
+      ChatGPT and on an open model. Needs a go-ahead; it spends allowance.
+
+## 2. AI architecture and principles
+
+- [ ] **MCP with real tools.** Run the full loop from Claude Code and Codex.
+      It has never been tried with either.
+- [ ] **MCP session identity.** Two windows get the same task today.
+- [ ] **A person approves the plan.** `next_task` approves an unstarted plan
+      by itself, so an agent can approve its own work. Require approval in
+      Harness by default.
+- [ ] **MCP surface**: structured results with output schemas; the Overview
+      and Plan as resources; one prompt for "work from my plan".
+- [ ] **Treat project text as data.** Handoff notes carry one agent's words
+      into the next agent's prompt, with nothing marking them as untrusted.
+      Mark and bound them, and test with a hostile summary and file.
+- [ ] **Measure agents, not only the planner.** Today's eval is 12 planner
+      cases. Add a few end-to-end tasks scored on outcome, checks honest,
+      tokens used, and stayed in folder.
+- [ ] **Write the architecture down**: one page with a diagram covering events,
+      adapters, MCP, approvals, evidence, cost and the trust boundary.
+
+## 3. Safe and clean to publish
+
+The repository is already public, so these apply now.
+
+- [ ] **Dependencies**: 2 critical (development only: `concurrently`,
+      `shell-quote`) and 5 high; all have fixes. 2 of the high are in what
+      ships.
+- [x] **License.** MIT.
+- [ ] **README rewrite.** It says "Increment 2.5" and "no live provider is
+      connected", and promises agents never change your working directory.
+      None of those is true now.
+- [ ] **Remove the old demo path** (`demo-run.ts`, over 1,000 lines, and its routes).
+- [ ] **Docs**: keep setup, MCP and architecture; archive the build briefs and
+      handoffs (most of about 7,500 lines).
+- [ ] **GitHub settings**: description, topics, secret scanning, push
+      protection and Dependabot. All are empty or off.
+- [ ] **SECURITY.md and CONTRIBUTING.md**, short.
+
+## 4. Release
+
+- [ ] One browser end-to-end test in CI: plan, approve, run, review, undo.
+- [ ] CI on macOS as well as Linux.
+- [ ] Screenshots and a 60-second demo in the README.
+- [ ] Someone else follows the README with no help. Fix what stops them.
+- [ ] Tag v0.1.0.
+
+## After v0.1
+
+Worktree per agent (real parallel work in one folder), sending the browser
+only what changed, project budgets and cache-aware prices, triage and model
+fit, npm package, desktop app.

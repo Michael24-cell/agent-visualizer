@@ -12,13 +12,16 @@ import {
   ProjectSummarySchema,
 } from './project-projection.js';
 import {
+  ActivitySchema,
   AgentModelSchema,
   BriefFieldIdSchema,
+  CheckSchema,
   MESSAGE_CONTEXT_MAX,
   MessageBodySchema,
   MessageContextSchema,
   MessageSchema,
   MethodSectionIdSchema,
+  OutputSchema,
   PlanSectionIdSchema,
   ProjectSchema,
   SpendLimitUsdSchema,
@@ -309,6 +312,14 @@ export const UndoPreviewSchema = z.strictObject({
   skipped: z.array(UndoSkippedSchema),
 });
 
+// A task's step-by-step detail, read back from the log after the task
+// was compacted out of the live project.
+export const TaskDetailSchema = z.strictObject({
+  activities: z.array(ActivitySchema),
+  outputs: z.array(OutputSchema),
+  checks: z.array(CheckSchema),
+});
+
 export const ProjectListItemSchema = z.strictObject({
   project: ProjectSchema,
   summary: ProjectSummarySchema,
@@ -411,6 +422,7 @@ export type UndoTaskCommand = z.infer<typeof UndoTaskCommandSchema>;
 export type SetSpendLimitCommand = z.infer<typeof SetSpendLimitCommandSchema>;
 export type UndoResponse = z.infer<typeof UndoResponseSchema>;
 export type UndoPreview = z.infer<typeof UndoPreviewSchema>;
+export type TaskDetail = z.infer<typeof TaskDetailSchema>;
 export type SetTrustCommand = z.infer<typeof SetTrustCommandSchema>;
 export type MethodResetCommand = z.infer<typeof MethodResetCommandSchema>;
 export type PlanSectionCommand = z.infer<typeof PlanSectionCommandSchema>;

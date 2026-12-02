@@ -180,6 +180,43 @@ export class SqliteStreamStore<
     return rows.map((row) => this.deserialize(row));
   }
 
+  // Events between two sequences that match one of `match`: of that type
+  // and, when a path is given, with `value` at that path in the event JSON
+  // (for example `$.payload.output.taskId`).
+  listEventsWhere(
+    streamId: string,
+    range: { readonly from: number; readonly to: number },
+    match: readonly { readonly type: string; readonly path?: string }[],
+    value: string,
+  ): TEvent[] {
+    if (!match.length) return [];
+    const clauses = match
+      .map((item) =>
+        item.path
+          ? '(type = ? AND json_extract(event_core_json, ?) = ?)'
+          : '(type = ?)',
+      )
+      .join(' OR ');
+    const rows = this.database
+      .prepare(
+        `SELECT event_core_json, provider_metadata_json
+         FROM ${this.config.eventsTable}
+         WHERE ${this.config.streamColumn} = ?
+           AND sequence BETWEEN ? AND ?
+           AND (${clauses})
+         ORDER BY sequence ASC`,
+      )
+      .all(
+        streamId,
+        range.from,
+        range.to,
+        ...match.flatMap((item) =>
+          item.path ? [item.type, item.path, value] : [item.type],
+        ),
+      ) as StoredEventRow[];
+    return rows.map((row) => this.deserialize(row));
+  }
+
   private upsertProjection(
     projection: TProjection,
     updatedAt: string,

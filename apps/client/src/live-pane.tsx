@@ -18,6 +18,7 @@ import {
   type Activity,
   type Agent,
   type AgentModel,
+  type AgentTask,
   type Ask,
   type Check,
   type Message,
@@ -25,6 +26,7 @@ import {
   type Output,
   type ProjectResponse,
   type Proposal,
+  type TaskDetail,
 } from '@harness/contracts';
 import { Markdown } from './markdown';
 import {
@@ -35,6 +37,7 @@ import {
   decideProposal,
   postMessage,
   readMessages,
+  readTaskDetail,
   readProject,
   renameAgent,
   setAgentModel,
@@ -420,14 +423,15 @@ function lastToolLabel(
       ? row.activity.taskId === taskId
       : row.kind === 'check'
         ? row.check.taskId === taskId
-        : row.output.taskId === taskId,
+        : row.kind === 'output' && row.output.taskId === taskId,
   );
   const last = rows.sort((a, b) => b.sequence - a.sequence)[0];
   if (!last) return undefined;
   if (last.kind === 'activity')
     return `${last.activity.tool} ${last.activity.target}`;
   if (last.kind === 'check') return `Bash ${last.check.command}`;
-  return `Write ${last.output.title}`;
+  if (last.kind === 'output') return `Write ${last.output.title}`;
+  return undefined;
 }
 
 // A user message posted while the agent's task was running (and not the
@@ -462,38 +466,116 @@ function diffSummary(diff: string): string {
 type ToolRow =
   | { kind: 'activity'; sequence: number; activity: Activity }
   | { kind: 'check'; sequence: number; check: Check }
-  | { kind: 'output'; sequence: number; output: Output };
+  | { kind: 'output'; sequence: number; output: Output }
+  // A finished task whose steps left the live project; shown on request.
+  | { kind: 'compacted'; sequence: number; task: AgentTask };
 
-function toolRows(project: ProjectResponse, agentId: string): ToolRow[] {
+// Steps read back for compacted tasks, by task id.
+type ShownDetail = Readonly<Record<string, TaskDetail>>;
+
+function toolRows(
+  project: ProjectResponse,
+  agentId: string,
+  shown: ShownDetail = {},
+): ToolRow[] {
   const rows: ToolRow[] = [];
-  for (const activity of Object.values(project.projection.activities)) {
-    if (activity.agentId === agentId)
+  const add = (detail: {
+    activities: Iterable<Activity>;
+    checks: Iterable<Check>;
+    outputs: Iterable<Output>;
+  }) => {
+    for (const activity of detail.activities)
       rows.push({ kind: 'activity', sequence: activity.atSequence, activity });
-  }
-  for (const check of Object.values(project.projection.checks)) {
-    if (check.agentId === agentId)
+    for (const check of detail.checks)
       rows.push({ kind: 'check', sequence: check.startedAtSequence, check });
-  }
-  for (const output of Object.values(project.projection.outputs)) {
-    if (output.agentId === agentId)
+    for (const output of detail.outputs)
       rows.push({
         kind: 'output',
         sequence: output.producedAtSequence,
         output,
       });
+  };
+  for (const task of Object.values(project.projection.tasks)) {
+    if (task.agentId !== agentId || !task.compacted) continue;
+    const detail = shown[task.id];
+    if (detail) add(detail);
+    else if (stepCount(task))
+      rows.push({
+        kind: 'compacted',
+        // Where the task's steps began.
+        sequence: task.createdAtSequence + 0.5,
+        task,
+      });
   }
+  // A task whose steps were read back shows them all from there.
+  const live = <T extends { agentId: string; taskId: string }>(item: T) =>
+    item.agentId === agentId && !shown[item.taskId];
+  const { activities, checks, outputs } = project.projection;
+  add({
+    activities: Object.values(activities).filter(live),
+    checks: Object.values(checks).filter(live),
+    outputs: Object.values(outputs).filter(live),
+  });
   return rows;
+}
+
+function stepCount(task: AgentTask): string {
+  const counts = task.compacted;
+  if (!counts) return '';
+  const steps = counts.activities + counts.checks + counts.outputs;
+  return [
+    steps ? `${steps} ${steps === 1 ? 'step' : 'steps'}` : '',
+    counts.diffs
+      ? `${counts.diffs} ${counts.diffs === 1 ? 'diff' : 'diffs'}`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' and ');
 }
 
 function ToolRowView({
   row,
   onOpenArtifact,
+  onShowSteps,
 }: {
   row: ToolRow;
   onOpenArtifact?: ((path: string) => void) | undefined;
+  onShowSteps?: ((task: AgentTask) => Promise<void>) | undefined;
 }) {
   const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState<'idle' | 'loading' | 'failed'>('idle');
   switch (row.kind) {
+    case 'compacted':
+      return (
+        <li className="tool-row tool-compacted">
+          <span className="tool-dot" aria-hidden="true">
+            ⋯
+          </span>
+          <span className="tool-compacted-text">
+            {stepCount(row.task)} put away to keep the project fast
+          </span>
+          {onShowSteps ? (
+            <button
+              type="button"
+              className="tool-link"
+              disabled={loading === 'loading'}
+              onClick={() => {
+                setLoading('loading');
+                onShowSteps(row.task).then(
+                  () => setLoading('idle'),
+                  () => setLoading('failed'),
+                );
+              }}
+            >
+              {loading === 'loading'
+                ? 'Loading…'
+                : loading === 'failed'
+                  ? 'Could not load. Try again'
+                  : 'Show'}
+            </button>
+          ) : null}
+        </li>
+      );
     case 'activity':
       return (
         <li className="tool-row">
@@ -646,6 +728,13 @@ export function LivePane({
   const projectId = project.projection.projectId;
   const threadRef = liveTargetId(target);
   const [messages, setMessages] = useState<Message[]>([]);
+  // Compacted tasks' steps, read back on request. They never change once
+  // compacted, so a copy fetched once stays good.
+  const [shownSteps, setShownSteps] = useState<ShownDetail>({});
+  const showSteps = async (task: AgentTask) => {
+    const detail = await readTaskDetail(projectId, task.id);
+    setShownSteps((current) => ({ ...current, [task.id]: detail }));
+  };
   const [olderCursor, setOlderCursor] = useState<number>();
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -914,7 +1003,7 @@ export function LivePane({
       message,
     })),
     ...(target.kind === 'agent'
-      ? toolRows(project, target.agent.id).filter(
+      ? toolRows(project, target.agent.id, shownSteps).filter(
           (row) => row.sequence >= oldestLoaded,
         )
       : []),
@@ -1101,6 +1190,7 @@ export function LivePane({
                   key={`tool-${entry.sequence}`}
                   row={entry}
                   onOpenArtifact={onOpenArtifact}
+                  onShowSteps={showSteps}
                 />
               );
             }

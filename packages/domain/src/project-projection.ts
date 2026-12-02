@@ -5,8 +5,10 @@ import {
   type Agent,
   type AgentTask,
   type Brief,
+  type Check,
   type Message,
   type MethodDefinition,
+  type Output,
   type ProjectEvent,
   type ProjectMethod,
   type ProjectProjection,
@@ -1449,6 +1451,88 @@ export function applyProjectEvent(
       assertSequenceField('activity.atSequence', activity.atSequence, sequence);
       next.activities[activity.id] = activity;
       targets.task(task.id);
+      break;
+    }
+
+    case 'project.details_compacted': {
+      const ids = new Set<string>();
+      for (const taskId of event.payload.taskIds) {
+        const task = requireTask(next, taskId);
+        if (!isTerminalTaskState(task.state)) {
+          throw new ProjectionError(
+            'state_mismatch',
+            `Task ${task.id} is ${task.state}; only finished tasks compact.`,
+          );
+        }
+        if (task.compacted || ids.has(task.id)) {
+          throw new ProjectionError(
+            'duplicate_entity',
+            `Task ${task.id} is already compacted.`,
+          );
+        }
+        ids.add(task.id);
+      }
+      // What each compacted task gave up, counted for the screen.
+      const dropped = new Map<
+        string,
+        { activities: number; diffs: number; checks: number; outputs: number }
+      >();
+      const count = (taskId: string) => {
+        let counts = dropped.get(taskId);
+        if (!counts) {
+          counts = { activities: 0, diffs: 0, checks: 0, outputs: 0 };
+          dropped.set(taskId, counts);
+        }
+        return counts;
+      };
+      for (const [id, activity] of Object.entries(current.activities)) {
+        if (!ids.has(activity.taskId)) continue;
+        delete next.activities[id];
+        count(activity.taskId).activities += 1;
+      }
+      // Every check run stays, so pass and fail counts and a late result
+      // still land; earlier runs of the same check lose their summary.
+      const lastCheck = new Map<string, Check>();
+      for (const check of Object.values(current.checks)) {
+        if (!ids.has(check.taskId)) continue;
+        const key = `${check.taskId}\u0000${check.name}`;
+        const seen = lastCheck.get(key);
+        if (!seen || check.startedAtSequence > seen.startedAtSequence)
+          lastCheck.set(key, check);
+      }
+      for (const check of Object.values(current.checks)) {
+        if (!ids.has(check.taskId) || check.summary === undefined) continue;
+        if (lastCheck.get(`${check.taskId}\u0000${check.name}`) === check)
+          continue;
+        const kept: Check = { ...check };
+        delete kept.summary;
+        next.checks[check.id] = kept;
+        count(check.taskId).checks += 1;
+      }
+      // Every file change stays, so Map and Undo still see who touched
+      // what and when; only the line diff goes.
+      for (const output of Object.values(current.outputs)) {
+        if (!ids.has(output.taskId) || output.diff === undefined) continue;
+        const kept: Output = { ...output };
+        delete kept.diff;
+        next.outputs[output.id] = kept;
+        count(output.taskId).diffs += 1;
+      }
+      for (const taskId of ids) {
+        next.tasks[taskId] = {
+          ...next.tasks[taskId]!,
+          compacted: {
+            ...(dropped.get(taskId) ?? {
+              activities: 0,
+              diffs: 0,
+              checks: 0,
+              outputs: 0,
+            }),
+            atSequence: sequence,
+          },
+        };
+        targets.task(taskId);
+      }
       break;
     }
 

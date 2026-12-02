@@ -288,6 +288,12 @@ export const ProjectEventSchema = z.discriminatedUnion('type', [
     }),
   ),
   projectEvent('task.tool_used', z.strictObject({ activity: ActivitySchema })),
+  // Finished tasks whose step-by-step detail leaves the live project so
+  // it stays small however long the project runs. See AgentTask.compacted.
+  projectEvent(
+    'project.details_compacted',
+    z.strictObject({ taskIds: z.array(TaskIdSchema).min(1).max(500) }),
+  ),
   // One model turn's tokens. Reported per turn so a run that is stopped
   // or crashes still keeps what it spent.
   projectEvent(

@@ -26,8 +26,10 @@ import {
   type ProjectEventsPage,
   type ProjectListResponse,
   type ProjectResponse,
+  TaskDetailSchema,
   UndoPreviewSchema,
   UndoResponseSchema,
+  type TaskDetail,
   type UndoPreview,
   type UndoResponse,
 } from '@harness/contracts';
@@ -731,6 +733,20 @@ export async function readCommitDiff(
 
 // What undoing a task would do now: files put back or removed, and the
 // ones that would be left alone and why. Changes nothing.
+// A finished task's steps, read back after they left the live project.
+export async function readTaskDetail(
+  projectId: string,
+  taskId: string,
+): Promise<TaskDetail> {
+  return TaskDetailSchema.parse(
+    await (
+      await request(
+        `/api/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}/detail`,
+      )
+    ).json(),
+  );
+}
+
 export async function previewUndo(
   projectId: string,
   taskId: string,

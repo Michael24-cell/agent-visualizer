@@ -5584,6 +5584,24 @@ button:disabled {
 .tool-link:hover {
   text-decoration-color: var(--silver);
 }
+.tool-compacted {
+  grid-template-areas: 'dot name target note';
+}
+.tool-compacted-text {
+  grid-area: name;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.tool-compacted .tool-link {
+  grid-area: target;
+  justify-self: start;
+  color: var(--text-secondary);
+  font-family: inherit;
+}
+.tool-compacted .tool-link:disabled {
+  cursor: default;
+  text-decoration: none;
+}
 
 /* Start screen: folder first, then the composer, then the runtime. */
 .home-where {

@@ -549,6 +549,21 @@ export const AgentTaskSchema = z
         files: z.array(UndoneFileSchema),
       })
       .optional(),
+    // Set once a finished task's step-by-step detail has left the live
+    // project. Every check run and file change stays (so counts, Map and
+    // Undo are unchanged), without line diffs or the summaries of earlier
+    // check runs; reads and searches leave. The log keeps all of it, read
+    // on demand. The counts say what left. `outputs` is always 0 now; it
+    // stays so projections saved by the first version still load.
+    compacted: z
+      .strictObject({
+        activities: z.number().int().nonnegative(),
+        diffs: z.number().int().nonnegative(),
+        checks: z.number().int().nonnegative(),
+        outputs: z.number().int().nonnegative(),
+        atSequence: SequenceSchema,
+      })
+      .optional(),
     methodSnapshotId: MethodSnapshotIdSchema.optional(),
     originMessageId: MessageIdSchema.optional(),
     createdAtSequence: SequenceSchema,

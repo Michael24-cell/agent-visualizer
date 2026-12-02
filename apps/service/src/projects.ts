@@ -67,6 +67,7 @@ import {
   type SetSpendLimitCommand,
   formatUsd,
   spendOf,
+  type TaskDetail,
   type UndoSkipped,
   type UndoneFile,
 } from '@harness/contracts';
@@ -74,6 +75,7 @@ import {
   ProjectionError,
   TransitionError,
   applyProjectEvent,
+  isTerminalTaskState,
   resolveMethod,
   summarizeProject,
 } from '@harness/domain';
@@ -119,6 +121,7 @@ import { insideFolder } from '@harness/runtime-openai';
 import type { z } from 'zod';
 import { renderBrief } from './brief.js';
 import { catchUp } from './catch-up.js';
+import { tasksToCompact } from './compaction.js';
 import type { Snapshots } from './snapshots.js';
 import {
   describeSelectorSources,
@@ -287,6 +290,18 @@ class ProjectBatch {
   commit(): { projection: ProjectProjection; receipt: CommandReceipt } {
     if (this.pending.length === 0) {
       throw new Error('A command must produce at least one event.');
+    }
+    // A task ended: older finished tasks may give up their detail now,
+    // in the same transaction.
+    if (
+      this.pending.some(
+        (event) =>
+          event.type === 'task.state_changed' &&
+          isTerminalTaskState(event.payload.to),
+      )
+    ) {
+      const taskIds = tasksToCompact(this.current);
+      if (taskIds.length) this.emit('project.details_compacted', { taskIds });
     }
     const first = this.pending[0]!.sequence;
     const last = this.pending.at(-1)!.sequence;
@@ -3901,6 +3916,58 @@ export class ProjectService {
           message || `"${task.title}" was already undone with this request.`,
       },
     };
+  }
+
+  // A task's reads, searches and outputs (with their line diffs), from the
+  // live project while it has them and from the log once compacted.
+  taskDetail(projectId: ProjectId, taskId: string): TaskDetail {
+    const projection = this.requireProjection(projectId);
+    const task = projection.tasks[taskId as AgentTask['id']];
+    if (!task) {
+      throw new ProjectCommandError(
+        'not_found',
+        `No task ${taskId} in this project.`,
+      );
+    }
+    if (!task.compacted) {
+      const mine = <T extends { taskId: string }>(
+        items: Record<string, T>,
+        at: (item: T) => number,
+      ) =>
+        Object.values(items)
+          .filter((item) => item.taskId === task.id)
+          .sort((a, b) => at(a) - at(b));
+      return {
+        activities: mine(projection.activities, (item) => item.atSequence),
+        outputs: mine(projection.outputs, (item) => item.producedAtSequence),
+        checks: mine(projection.checks, (item) => item.startedAtSequence),
+      };
+    }
+    const activities: TaskDetail['activities'] = [];
+    const outputs: TaskDetail['outputs'] = [];
+    const checks = new Map<string, TaskDetail['checks'][number]>();
+    for (const event of this.store.listTaskDetailEvents(projectId, task.id, {
+      from: task.createdAtSequence,
+      to: task.compacted.atSequence,
+    })) {
+      if (event.type === 'task.tool_used') {
+        activities.push(event.payload.activity);
+      } else if (event.type === 'output.produced') {
+        outputs.push(event.payload.output);
+      } else if (event.type === 'check.started') {
+        checks.set(event.payload.check.id, event.payload.check);
+      } else if (event.type === 'check.finished') {
+        const check = checks.get(event.payload.checkId);
+        if (check)
+          checks.set(check.id, {
+            ...check,
+            state: event.payload.to,
+            summary: event.payload.summary,
+            finishedAtSequence: event.sequence,
+          });
+      }
+    }
+    return { activities, outputs, checks: [...checks.values()] };
   }
 
   // What Undo would do now, without doing it.

@@ -89,6 +89,29 @@ export class SqliteProjectStore {
     );
   }
 
+  // What one task did step by step (its tool uses, outputs and checks, in
+  // order), read from the log; finished tasks keep only a summary of this
+  // in the live project once compacted. Finished checks name only the
+  // check, so every check.finished in the range comes back; the caller
+  // keeps the ones whose check it has.
+  listTaskDetailEvents(
+    projectId: ProjectId,
+    taskId: string,
+    range: { readonly from: number; readonly to: number },
+  ): ProjectEvent[] {
+    return this.stream.listEventsWhere(
+      ProjectIdSchema.parse(projectId),
+      range,
+      [
+        { type: 'task.tool_used', path: '$.payload.activity.taskId' },
+        { type: 'output.produced', path: '$.payload.output.taskId' },
+        { type: 'check.started', path: '$.payload.check.taskId' },
+        { type: 'check.finished' },
+      ],
+      taskId,
+    );
+  }
+
   appendMany(
     events: readonly ProjectEvent[],
     prepared?: {

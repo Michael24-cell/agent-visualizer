@@ -115,6 +115,12 @@ for (let t = 0; t < TASKS; t += 1) {
       `appliedEventIds=${projection.projection.appliedEventIds?.length ?? 0} ` +
       `avg step=${avg.toFixed(1)} ms  read project=${read.toFixed(1)} ms`,
   );
+  const parts = Object.entries(projection.projection)
+    .map(([key, value]) => [key, JSON.stringify(value ?? null).length] as const)
+    .filter(([, size]) => size > 10_240)
+    .sort((a, b) => b[1] - a[1])
+    .map(([key, size]) => `${key} ${(size / 1024).toFixed(0)} KB`);
+  rows.push(`    largest: ${parts.join(', ')}`);
 }
 console.log(`${AGENTS} agents × ${TASKS} tasks × ${TURNS} turns`);
 for (const row of rows) console.log(row);

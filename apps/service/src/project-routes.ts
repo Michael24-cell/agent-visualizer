@@ -671,6 +671,21 @@ export function registerProjectRoutes(
   );
 
   service.get(
+    '/api/projects/:projectId/tasks/:taskId/detail',
+    async (request, reply) => {
+      const params = ProjectParams.extend({
+        taskId: TaskIdSchema,
+      }).safeParse(request.params);
+      if (!params.success) return reply.code(400).send(invalid('task'));
+      const result = handle(() =>
+        projects.taskDetail(params.data.projectId, params.data.taskId),
+      );
+      if (!result.ok) return reply.code(result.status).send(result.body);
+      return result.value;
+    },
+  );
+
+  service.get(
     '/api/projects/:projectId/tasks/:taskId/undo',
     async (request, reply) => {
       const params = ProjectParams.extend({
