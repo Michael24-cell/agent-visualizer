@@ -41,8 +41,9 @@ you already use.
 
 ## 2. AI architecture and principles
 
-- [ ] **MCP with real tools.** Run the full loop from Claude Code and Codex.
-      It has never been tried with either.
+- [x] **MCP with real tools.** 2026-12-02: Claude Code (Sonnet) and Codex
+      each drafted a plan, took the task, edited the file, ran the check and
+      reported back; Harness recorded both as done with the right diff.
 - [ ] **MCP session identity.** Two windows get the same task today.
 - [ ] **A person approves the plan.** `next_task` approves an unstarted plan
       by itself, so an agent can approve its own work. Require approval in
@@ -64,7 +65,9 @@ The screens that make the four things obvious. Plain words, one place for
 each thing, nothing on screen that does not help you decide or act.
 
 - [ ] **Usage.** One view: tokens and cost over time, per agent and per
-      task, with the limit marked. Today it is a chip on each pane.
+      task, with the limit marked. Today it is a chip on each pane, and
+      tasks done by Claude Code or Codex record no usage at all; read it
+      from their own session logs on this computer.
 - [ ] **Edit artifacts and the plan cleanly.** Edit in place, see what
       changed and who changed it (you or an agent), undo an edit.
 - [ ] **Rules it learns.** When an agent learns how something works ("this
@@ -79,9 +82,7 @@ each thing, nothing on screen that does not help you decide or act.
 
 The repository is already public, so these apply now.
 
-- [ ] **Dependencies**: 2 critical (development only: `concurrently`,
-      `shell-quote`) and 5 high; all have fixes. 2 of the high are in what
-      ships.
+- [x] **Dependencies**: `npm audit` clean (2026-12-02).
 - [x] **License.** MIT.
 - [ ] **README rewrite.** It says "Increment 2.5" and "no live provider is
       connected", and promises agents never change your working directory.
