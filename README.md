@@ -62,7 +62,9 @@ claude mcp add harness -- node /path/to/agent-visualizer/apps/mcp/bin/harness-mc
 
 Then, with Harness running, tell the tool something like _"Ask Harness for
 a plan to add invoice downloads, then do the tasks."_ The tool drafts a
-plan, takes one task at a time and reports each one back. Harness compares
+plan; you approve it in Harness with **Hand to Claude Code or Codex** (a
+tool cannot start a plan by itself). It then takes one task at a time and
+reports each one back. Harness compares
 each report with what git shows changed, and the work shows up in Review.
 
 The setup for Codex and Cursor, plus the five tools and their limits, is
@@ -125,9 +127,6 @@ Planned for v0.1 in [ROADMAP.md](ROADMAP.md):
   task, and work done by Claude Code or Codex is not counted.
 - A Rules file that agents propose additions to and you approve.
 - Plan check-ins after a stretch of work.
-- Two Claude Code windows on one project can be handed the same task.
-- `next_task` approves an unstarted plan by itself. Approval in Harness
-  will be required.
 
 ## Develop
 

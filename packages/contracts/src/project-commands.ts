@@ -95,10 +95,14 @@ export const ArchiveProjectCommandSchema = z.strictObject({
 // An agent tool outside the harness, through the MCP server. client is
 // its name as shown in panes ("Claude Code").
 const OutsideClientSchema = z.string().trim().min(1).max(80);
+// One MCP server process, so one window of the tool: a task belongs to
+// the session that took it, not to every window of that tool.
+const OutsideSessionSchema = z.string().trim().min(8).max(100);
 
 export const TakeTaskCommandSchema = z.strictObject({
   commandId: CommandIdSchema,
   client: OutsideClientSchema,
+  session: OutsideSessionSchema.optional(),
 });
 
 export const OUTSIDE_CHECKS_MAX = 20;
@@ -106,6 +110,7 @@ export const OUTSIDE_CHECKS_MAX = 20;
 export const ReportTaskCommandSchema = z.strictObject({
   commandId: CommandIdSchema,
   client: OutsideClientSchema,
+  session: OutsideSessionSchema.optional(),
   outcome: z.enum(['done', 'failed']),
   summary: z.string().trim().min(1).max(4_000),
   checks: z
@@ -207,6 +212,9 @@ export const ProposalDecisionCommandSchema = z.strictObject({
   ...CommandBaseShape,
   decision: z.enum(['approved', 'denied', 'dismissed']),
   note: z.string().trim().min(1).max(500).optional(),
+  // For an approved plan: Harness's own agents (the default), or an agent
+  // tool such as Claude Code or Codex, which takes the tasks over MCP.
+  handTo: z.enum(['harness', 'outside']).optional(),
 });
 
 // Targets the project's method; expectedSequence is method.lastSequence, or

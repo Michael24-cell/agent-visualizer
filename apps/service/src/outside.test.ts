@@ -109,10 +109,13 @@ function setup(
   };
 }
 
+// Asks the Planner for a plan and, unless told not to, approves it in
+// Harness for an outside tool, as the person would.
 async function askPlanner(
   service: ProjectService,
   projectId: ProjectId,
   body: string,
+  { handOver = true } = {},
 ) {
   const planner = Object.values(
     service.getProject(projectId).projection.threads,
@@ -124,12 +127,35 @@ async function askPlanner(
     intent: 'chat',
   });
   await service.whenIdle(projectId);
+  if (handOver) handOverPlan(service, projectId);
 }
 
-const take = (service: ProjectService, projectId: ProjectId) =>
+function handOverPlan(service: ProjectService, projectId: ProjectId) {
+  const proposal = Object.values(
+    service.getProject(projectId).projection.proposals,
+  ).find(
+    (candidate) => candidate.kind === 'plan' && candidate.state === 'open',
+  )!;
+  service.decideProposal(projectId, proposal.id, {
+    commandId: commandId(),
+    expectedSequence: proposal.lastSequence,
+    decision: 'approved',
+    handTo: 'outside',
+  });
+}
+
+// Each MCP server process is one window of the tool, with its own session.
+const WINDOW = 'window-one-session';
+
+const take = (
+  service: ProjectService,
+  projectId: ProjectId,
+  session: string = WINDOW,
+) =>
   service.takeOutsideTask(projectId, {
     commandId: commandId(),
     client: 'Claude Code',
+    session,
   });
 
 const report = (
@@ -144,6 +170,7 @@ const report = (
     ReportTaskCommandSchema.parse({
       commandId: commandId(),
       client: 'Claude Code',
+      session: WINDOW,
       ...body,
     }),
   );
@@ -156,9 +183,21 @@ describe('outside agent tools', () => {
     });
   });
 
-  it('hands the open plan over and gives out one task at a time', async () => {
+  it('waits for approval in Harness, then gives out one task at a time', async () => {
     const { service, projectId } = setup();
-    await askPlanner(service, projectId, 'Build an invoice download page');
+    await askPlanner(service, projectId, 'Build an invoice download page', {
+      handOver: false,
+    });
+    // The tool cannot start a plan the person has not approved.
+    const early = await take(service, projectId);
+    expect(early).toMatchObject({ status: 'needs_approval' });
+    expect(early.message).toContain('Hand to Claude Code or Codex');
+    expect(
+      Object.values(service.getProject(projectId).projection.plans)[0]!
+        .assignedAtSequence,
+    ).toBeUndefined();
+
+    handOverPlan(service, projectId);
     const first = await take(service, projectId);
     expect(first.status).toBe('taken');
     expect(first.brief).toContain('report_task');
@@ -182,6 +221,38 @@ describe('outside agent tools', () => {
       status: 'continuing',
       task: { id: first.task!.id },
     });
+  });
+
+  it("keeps a second window off the first window's task", async () => {
+    const { service, projectId } = setup({ planner: TWO_STEP });
+    await askPlanner(service, projectId, 'Build an invoice download page');
+    const first = await take(service, projectId);
+    expect(first.status).toBe('taken');
+
+    // Same tool, another window: it waits rather than getting the task.
+    const other = await take(service, projectId, 'window-two-session');
+    expect(other.status).toBe('waiting');
+    expect(other.task).toBeUndefined();
+    expect(other.message).toContain('Only one task works in a folder');
+
+    // And it cannot report the first window's task.
+    await expect(
+      service.reportOutsideTask(
+        projectId,
+        first.task!.id,
+        ReportTaskCommandSchema.parse({
+          commandId: commandId(),
+          client: 'Claude Code',
+          session: 'window-two-session',
+          outcome: 'done',
+          summary: 'Not mine.',
+        }),
+      ),
+    ).rejects.toThrow(/another Claude Code window/);
+    expect(
+      service.getProject(projectId).projection.tasks[first.task!.id as never]!
+        .state,
+    ).toBe('working');
   });
 
   it('records the report, every changed file, and how it compares with git', async () => {

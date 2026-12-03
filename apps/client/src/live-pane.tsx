@@ -108,7 +108,10 @@ function ProposalCard({
   proposal: Proposal;
   project: ProjectResponse;
   busy: boolean;
-  onDecide: (decision: 'approved' | 'denied' | 'dismissed') => void;
+  onDecide: (
+    decision: 'approved' | 'denied' | 'dismissed',
+    handTo?: 'outside',
+  ) => void;
   onEdit: () => void;
   onNeedFolder?: (() => void) | undefined;
 }) {
@@ -195,6 +198,17 @@ function ProposalCard({
             {approveLabel}
           </button>
         )}
+        {proposal.kind === 'plan' && project.projection.project.repository ? (
+          <button
+            type="button"
+            className="secondary-action"
+            disabled={busy}
+            title="Claude Code or Codex takes the tasks through Harness's MCP server, one at a time, and reports each back here."
+            onClick={() => onDecide('approved', 'outside')}
+          >
+            Hand to Claude Code or Codex
+          </button>
+        ) : null}
         {proposal.kind === 'plan' ? (
           <button
             type="button"
@@ -1066,13 +1080,22 @@ export function LivePane({
   const decideOpenProposal = (
     proposal: Proposal,
     decision: 'approved' | 'denied' | 'dismissed',
+    handTo?: 'outside',
   ) =>
     void run(
       () =>
-        decideProposal(projectId, proposal.id, proposal.lastSequence, decision),
+        decideProposal(
+          projectId,
+          proposal.id,
+          proposal.lastSequence,
+          decision,
+          handTo,
+        ),
       decision === 'approved'
         ? proposal.kind === 'plan'
-          ? 'Assigned. Each agent has its own pane now.'
+          ? handTo === 'outside'
+            ? 'Handed over. In Claude Code or Codex, ask it to take the next task from Harness.'
+            : 'Assigned. Each agent has its own pane now.'
           : 'Done.'
         : 'Set aside.',
     );
@@ -1322,7 +1345,9 @@ export function LivePane({
               project={project}
               busy={busy}
               onNeedFolder={onNeedFolder}
-              onDecide={(decision) => decideOpenProposal(proposal, decision)}
+              onDecide={(decision, handTo) =>
+                decideOpenProposal(proposal, decision, handTo)
+              }
               onEdit={() => {
                 setFeedback(
                   'Tell me what to change: "combine into one agent", "split into two agents", "add checks", or "assign <task> to <agent>".',

@@ -47,6 +47,9 @@ server (`claude mcp add -e HARNESS_DATA_DIR=… harness -- …`).
 
 3. In the tool, say something like: _"Ask Harness for a plan to add invoice
    downloads, then do the tasks."_
+4. Approve the plan in Harness: on the plan card, choose **Hand to Claude
+   Code or Codex**. The tool cannot start a plan by itself; until you
+   approve it, `next_task` tells the tool to ask you.
 
 ## The tools
 
@@ -55,7 +58,7 @@ server (`claude mcp add -e HARNESS_DATA_DIR=… harness -- …`).
 | `get_overview` | Reads the project's Overview and Plan document. Read-only.                                                                                        |
 | `get_plan`     | Reads the current plan and how far each task has got. Read-only.                                                                                  |
 | `draft_plan`   | Sends a request to the Planner and returns the plan it drafts, or its change to the open plan.                                                    |
-| `next_task`    | Gives the tool the next ready task. If the plan has not been started, this approves it and hands it to the tool.                                  |
+| `next_task`    | Gives the tool the next ready task from a plan you approved in Harness. If the plan is not approved yet, it says so.                              |
 | `report_task`  | Reports a task done or failed, with the checks run and the files changed. Harness compares the files with what git shows and puts them in Review. |
 
 ## What to know
@@ -69,6 +72,10 @@ server (`claude mcp add -e HARNESS_DATA_DIR=… harness -- …`).
 - **Done needs passing checks.** A task reported done without a passing
   check for each required one is recorded as failed, the same rule
   Harness's own agents follow.
+- **One window, one task.** Each window of a tool runs its own copy of the
+  server, so it is its own session. A task belongs to the window that took
+  it; another window is told the folder is busy and cannot report it. One
+  task works in a folder at a time, in Harness or in a tool.
 - **Stop works from Harness.** Stopping the task in Harness makes the next
   report fail with "was stopped in Harness", so the tool knows to stop.
 - **Finding the app.** Harness writes its address and session token to

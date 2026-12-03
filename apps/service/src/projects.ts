@@ -380,7 +380,12 @@ export interface UndoResult {
 
 export interface OutsideTake {
   readonly status:
-    'taken' | 'continuing' | 'waiting' | 'no_plan' | 'assigned_in_app';
+    | 'taken'
+    | 'continuing'
+    | 'waiting'
+    | 'needs_approval'
+    | 'no_plan'
+    | 'assigned_in_app';
   readonly message: string;
   readonly task?: {
     readonly id: string;
@@ -3034,12 +3039,21 @@ export class ProjectService {
       const suffix = safe(command.commandId);
       switch (proposal.kind) {
         case 'plan':
+          if (command.handTo === 'outside' && !projection.project.repository) {
+            throw new ProjectCommandError(
+              'folder_required',
+              'Attach a folder to this project before handing work to another tool.',
+            );
+          }
           this.disperse(
             batch,
             projectId,
             suffix,
             projection.plans[proposal.payload.planId]!,
             proposal.id,
+            command.handTo === 'outside'
+              ? { client: OUTSIDE_TOOL_PENDING }
+              : undefined,
           );
           break;
         case 'record_request': {
@@ -3646,8 +3660,8 @@ export class ProjectService {
     const mine = ordered.find(
       (task) =>
         task.outside?.takenAt &&
-        task.outside.client === command.client &&
-        task.state === 'working',
+        task.state === 'working' &&
+        ownsOutsideTask(task.outside, command),
     );
     if (mine) return this.outsideOffer(before, mine, 'continuing');
 
@@ -3667,8 +3681,16 @@ export class ProjectService {
     const ready = ordered.find(
       (task) => task.state === 'working' && !task.outside?.takenAt,
     );
-    const plan = ready ? undefined : this.livePlan(before);
-    if (!ready && !plan) {
+    // A plan starts only when the person approves it in Harness; a tool
+    // must not approve its own work.
+    const unapproved = ready ? undefined : this.livePlan(before);
+    if (unapproved) {
+      return {
+        status: 'needs_approval',
+        message: `Plan v${unapproved.version} is waiting for approval. Ask the person to open Harness and choose "Hand to Claude Code or Codex" on the plan, then call next_task again.`,
+      };
+    }
+    if (!ready) {
       if (ordered.length) {
         const first = ordered[0]!;
         const blocking = first.dependsOn
@@ -3705,34 +3727,6 @@ export class ProjectService {
         this.now(),
         projection,
       );
-      if (plan) {
-        const proposal = this.openPlanProposal(projection);
-        const coordinator = Object.values(projection.threads).find(
-          (thread) => thread.kind === 'coordinator',
-        )!;
-        if (proposal && proposal.payload.planId === plan.id) {
-          batch.emit(
-            'proposal.decided',
-            {
-              proposalId: proposal.id,
-              from: 'open',
-              to: 'approved',
-              note: `Approved in ${command.client}.`,
-            },
-            { threadId: coordinator.id, source: 'user' },
-          );
-        }
-        this.disperse(
-          batch,
-          projectId,
-          safe(command.commandId),
-          plan,
-          proposal && proposal.payload.planId === plan.id
-            ? proposal.id
-            : undefined,
-          { client: command.client },
-        );
-      }
       const next = Object.values(batch.current.tasks)
         .filter(
           (task) =>
@@ -3742,7 +3736,7 @@ export class ProjectService {
       if (!next) {
         throw new ProjectCommandError(
           'invalid_transition',
-          'The plan was handed over, but no task in it is ready to start.',
+          'Another window took the last ready task first. Call next_task again.',
         );
       }
       const agent = batch.current.agents[next.agentId]!;
@@ -3751,6 +3745,7 @@ export class ProjectService {
         {
           taskId: next.id,
           client: command.client,
+          ...(command.session ? { session: command.session } : {}),
           ...(baseCommit ? { baseCommit } : {}),
         },
         {
@@ -3832,6 +3827,12 @@ export class ProjectService {
       throw new ProjectCommandError(
         'invalid_transition',
         `"${task.title}" has not been taken yet. Call next_task first.`,
+      );
+    }
+    if (!replayed && !ownsOutsideTask(task.outside, command)) {
+      throw new ProjectCommandError(
+        'invalid_transition',
+        `"${task.title}" was taken by another ${task.outside.client} window. Report it from that window, or stop it in Harness to release it.`,
       );
     }
     const folder = before.project.repository?.path;
@@ -4275,4 +4276,19 @@ export function undoMessage(
   return skipped.length
     ? `${head}\nLeft as is:\n${skipped.map((line) => `- ${line}`).join('\n')}`
     : head;
+}
+
+// Who a handed-over task waits for until a tool takes it; the taking
+// tool's own name replaces it.
+const OUTSIDE_TOOL_PENDING = 'Claude Code or Codex';
+
+// Whether a take or report comes from the window that took the task. A
+// task taken with a session belongs to that session only; one taken by
+// an older MCP server without sessions, to any window of the same tool.
+function ownsOutsideTask(
+  outside: NonNullable<AgentTask['outside']>,
+  from: { readonly client: string; readonly session?: string | undefined },
+): boolean {
+  if (outside.session) return outside.session === from.session;
+  return outside.client === from.client;
 }

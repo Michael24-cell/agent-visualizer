@@ -384,6 +384,16 @@ describe('undo for outside tools', () => {
       intent: 'chat',
     });
     await service.whenIdle(projectId);
+    // Approved in Harness for an outside tool, as the person would.
+    const proposal = Object.values(
+      service.getProject(projectId).projection.proposals,
+    ).find((candidate) => candidate.kind === 'plan')!;
+    service.decideProposal(projectId, proposal.id, {
+      commandId: commandId(),
+      expectedSequence: proposal.lastSequence,
+      decision: 'approved',
+      handTo: 'outside',
+    });
     const taken = await service.takeOutsideTask(projectId, {
       commandId: commandId(),
       client: 'Claude Code',

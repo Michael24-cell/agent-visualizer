@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -98,7 +99,7 @@ export function describePlan(project: ProjectResponse): string {
     ? handedTo
       ? `handed to ${handedTo}`
       : "assigned to Harness's own agents"
-    : 'not started — next_task hands it to you';
+    : 'waiting for the person to approve it in Harness';
   const rows = plan.tasks.map((row, index) => {
     const task = tasks.find((candidate) => candidate.planTaskIndex === index);
     const after = row.dependsOn.length
@@ -120,7 +121,7 @@ export function describePlan(project: ProjectResponse): string {
 export function forTool(reply: string): string {
   return reply.replace(
     /Assign to agents, or tell me what (else )?to change\./,
-    'Call next_task to start it, or draft_plan again with what to change.',
+    'Ask the person to approve it in Harness ("Hand to Claude Code or Codex"), then call next_task. To change it, call draft_plan again.',
   );
 }
 
@@ -141,6 +142,8 @@ export interface ServerOptions {
   // The folder this session works in, when the client does not say.
   readonly cwd?: string;
   readonly clientName?: string | undefined;
+  // Fixed in tests; a fresh id per server process otherwise.
+  readonly session?: string | undefined;
 }
 
 export function createHarnessServer(options: ServerOptions = {}): McpServer {
@@ -153,6 +156,9 @@ export function createHarnessServer(options: ServerOptions = {}): McpServer {
     },
   );
 
+  // This server process is one window of the tool; tasks it takes are
+  // its own, and another window cannot report them.
+  const session = options.session ?? randomUUID();
   const client = () =>
     options.clientName ?? clientLabel(server.server.getClientVersion()?.name);
 
@@ -262,7 +268,7 @@ export function createHarnessServer(options: ServerOptions = {}): McpServer {
     {
       title: 'Take the next task',
       description:
-        'Gives you the next task that is ready, with everything needed to do it. If the plan has not been started, this approves it and hands it to you, so only call it when the person asked you to work from the Harness plan. If you already have an unfinished task, you get that one again.',
+        'Gives you the next task that is ready, with everything needed to do it. Only a plan the person approved in Harness hands out tasks; if it is not approved yet, this says so. If you already have an unfinished task, you get that one again. Only one task works in the folder at a time.',
       inputSchema: { folder: folderInput },
       annotations: {
         readOnlyHint: false,
@@ -276,6 +282,7 @@ export function createHarnessServer(options: ServerOptions = {}): McpServer {
       const result = await harness.takeTask(
         project.projection.projectId,
         client(),
+        session,
       );
       return text(
         result.brief ? `${result.message}\n\n${result.brief}` : result.message,
@@ -339,6 +346,7 @@ export function createHarnessServer(options: ServerOptions = {}): McpServer {
         args.task_id,
         {
           client: client(),
+          session,
           outcome: args.outcome,
           summary: args.summary,
           ...(args.checks ? { checks: args.checks } : {}),

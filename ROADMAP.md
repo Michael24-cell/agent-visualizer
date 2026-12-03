@@ -44,10 +44,12 @@ you already use.
 - [x] **MCP with real tools.** 2026-12-02: Claude Code (Sonnet) and Codex
       each drafted a plan, took the task, edited the file, ran the check and
       reported back; Harness recorded both as done with the right diff.
-- [ ] **MCP session identity.** Two windows get the same task today.
-- [ ] **A person approves the plan.** `next_task` approves an unstarted plan
-      by itself, so an agent can approve its own work. Require approval in
-      Harness by default.
+- [x] **MCP session identity.** Each MCP server process is one session; a
+      task belongs to the window that took it. Another window is told the
+      folder is busy and cannot report that task.
+- [x] **A person approves the plan.** `next_task` no longer approves. The
+      plan card has **Hand to Claude Code or Codex**; until it is clicked,
+      `next_task` asks the tool to have the person approve it.
 - [ ] **MCP surface**: structured results with output schemas; the Overview
       and Plan as resources; one prompt for "work from my plan".
 - [ ] **Treat project text as data.** Handoff notes carry one agent's words

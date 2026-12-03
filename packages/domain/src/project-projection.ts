@@ -1368,6 +1368,7 @@ export function applyProjectEvent(
         outside: {
           client: event.payload.client,
           takenAt: event.occurredAt,
+          ...(event.payload.session ? { session: event.payload.session } : {}),
           ...(event.payload.baseCommit
             ? { baseCommit: event.payload.baseCommit }
             : {}),

@@ -261,6 +261,7 @@ export const ProjectEventSchema = z.discriminatedUnion('type', [
     z.strictObject({
       taskId: TaskIdSchema,
       client: z.string().min(1).max(80),
+      session: z.string().min(8).max(100).optional(),
       baseCommit: z
         .string()
         .regex(/^[0-9a-f]{7,40}$/)

@@ -4757,8 +4757,13 @@ button:disabled {
 }
 .ask-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 6px;
+}
+/* Whole labels on one line; the row wraps instead when the pane is narrow. */
+.ask-actions > button {
+  white-space: nowrap;
 }
 .ask-state {
   color: var(--text-muted);

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -128,12 +129,49 @@ describe('the Harness MCP server', () => {
     });
     expect(drafted.isError).toBe(false);
     expect(drafted.text).toMatch(
-      /^Planner: Plan v1 is ready: .+ Call next_task to start it, or draft_plan again with what to change\./,
+      /^Planner: Plan v1 is ready: .+ Ask the person to approve it in Harness \("Hand to Claude Code or Codex"\), then call next_task\./,
     );
-    expect(drafted.text).toMatch(/not started — next_task hands it to you/);
+    expect(drafted.text).toMatch(
+      /waiting for the person to approve it in Harness/,
+    );
 
     const overview = await call('get_overview');
     expect(overview.text).toMatch(/^Project: shop\nFolder: .*shop/);
+
+    // The tool cannot start the plan itself.
+    const early = await call('next_task');
+    expect(early.text).toMatch(/^Plan v1 is waiting for approval\./);
+
+    // The person approves it in Harness, for an outside tool.
+    const headers = { 'x-harness-session': 'c'.repeat(64) };
+    const project = (
+      await service.inject({ method: 'GET', url: '/api/projects', headers })
+    ).json().projects[0];
+    const detail = (
+      await service.inject({
+        method: 'GET',
+        url: `/api/projects/${project.project.id}`,
+        headers,
+      })
+    ).json();
+    const proposal = Object.values(
+      detail.projection.proposals as Record<
+        string,
+        { id: string; kind: string; lastSequence: number }
+      >,
+    ).find((candidate) => candidate.kind === 'plan')!;
+    const approved = await service.inject({
+      method: 'POST',
+      url: `/api/projects/${project.project.id}/proposals/${proposal.id}`,
+      headers,
+      payload: {
+        commandId: randomUUID(),
+        expectedSequence: proposal.lastSequence,
+        decision: 'approved',
+        handTo: 'outside',
+      },
+    });
+    expect(approved.statusCode).toBe(200);
 
     const taken = await call('next_task');
     expect(taken.text).toMatch(/^Took "/);

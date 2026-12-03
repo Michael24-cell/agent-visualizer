@@ -188,11 +188,15 @@ export class Harness {
     );
   }
 
-  async takeTask(projectId: string, client: string): Promise<TakeResult> {
+  async takeTask(
+    projectId: string,
+    client: string,
+    session: string,
+  ): Promise<TakeResult> {
     return (await this.call(
       'POST',
       `/api/projects/${encodeURIComponent(projectId)}/outside/take`,
-      { commandId: randomUUID(), client },
+      { commandId: randomUUID(), client, session },
     )) as TakeResult;
   }
 
@@ -201,6 +205,7 @@ export class Harness {
     taskId: string,
     report: {
       client: string;
+      session: string;
       outcome: 'done' | 'failed';
       summary: string;
       checks?: readonly {
@@ -222,7 +227,12 @@ export class Harness {
 
 export interface TakeResult {
   readonly status:
-    'taken' | 'continuing' | 'waiting' | 'no_plan' | 'assigned_in_app';
+    | 'taken'
+    | 'continuing'
+    | 'waiting'
+    | 'needs_approval'
+    | 'no_plan'
+    | 'assigned_in_app';
   readonly message: string;
   readonly task?: { readonly id: string; readonly title: string };
   readonly brief?: string;

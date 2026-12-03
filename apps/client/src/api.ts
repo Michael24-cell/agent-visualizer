@@ -397,6 +397,8 @@ export async function decideProposal(
   proposalId: string,
   expectedSequence: number,
   decision: 'approved' | 'denied' | 'dismissed',
+  // For a plan: Harness's own agents, or Claude Code / Codex over MCP.
+  handTo?: 'harness' | 'outside',
 ): Promise<CommandResponse> {
   return CommandResponseSchema.parse(
     await (
@@ -406,6 +408,7 @@ export async function decideProposal(
           commandId: crypto.randomUUID(),
           expectedSequence,
           decision,
+          ...(handTo ? { handTo } : {}),
         }),
       })
     ).json(),

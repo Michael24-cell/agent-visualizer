@@ -527,6 +527,8 @@ export const AgentTaskSchema = z
       .strictObject({
         client: z.string().min(1).max(80),
         takenAt: z.iso.datetime().optional(),
+        // The MCP session (one window of the tool) that took it.
+        session: z.string().min(8).max(100).optional(),
         baseCommit: z
           .string()
           .regex(/^[0-9a-f]{7,40}$/)
