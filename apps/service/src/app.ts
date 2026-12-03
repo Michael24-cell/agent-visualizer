@@ -1,4 +1,5 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { claudePlanReader, type ClaudePlanStatus } from './claude-plan.js';
 import Fastify from 'fastify';
 import { z } from 'zod';
 import type { AppConfig, RuntimeConfig } from '@harness/config';
@@ -192,7 +193,11 @@ function demoErrorStatus(error: DemoCommandError): 400 | 404 | 409 {
   return 400;
 }
 
-export function createService(config: AppConfig) {
+export function createService(
+  config: AppConfig,
+  deps: { readonly claudePlan?: () => Promise<ClaudePlanStatus> } = {},
+) {
+  const claudePlan = deps.claudePlan ?? claudePlanReader();
   const service = Fastify({ logger: true });
   const store = openHarnessDatabase(config.databasePath);
   const eventStore = new SqliteEventStore(store.database);
@@ -487,7 +492,7 @@ export function createService(config: AppConfig) {
   // What the configured OpenAI-compatible endpoint offers, so a wrong
   // model name is a one-line fix rather than a failed task.
   service.get('/api/runtime', async () =>
-    RuntimeSettingsSchema.parse(describeRuntime()),
+    RuntimeSettingsSchema.parse(await describeRuntime()),
   );
 
   service.post('/api/runtime', async (request, reply) => {
@@ -499,10 +504,14 @@ export function createService(config: AppConfig) {
       });
     }
     const body = update.data;
-    if (body.kind === 'claude' && !claudeKeyPresent) {
+    if (
+      body.kind === 'claude' &&
+      !claudeKeyPresent &&
+      !(await claudePlan()).signedIn
+    ) {
       return reply.code(409).send({
         error:
-          'ANTHROPIC_API_KEY is not set. Export it in the shell that starts the app, then restart.',
+          'Claude Code is not signed in to a Claude plan here. Run `claude` in a terminal and sign in, then try again.',
         code: 'invalid_transition',
       });
     }
@@ -553,10 +562,10 @@ export function createService(config: AppConfig) {
         service.log.warn(error, 'could not save .env.local');
       }
     }
-    return RuntimeSettingsSchema.parse(describeRuntime());
+    return RuntimeSettingsSchema.parse(await describeRuntime());
   });
 
-  function describeRuntime() {
+  async function describeRuntime() {
     return {
       kind: currentRuntime.kind,
       baseUrl: local.baseUrl,
@@ -564,6 +573,7 @@ export function createService(config: AppConfig) {
       tools: local.tools,
       keyPresent: Boolean(local.apiKey),
       claudeKeyPresent,
+      claudePlan: await claudePlan(),
       chatgpt: { ...chatgpt.status(), model: chatgptModel },
       ...(config.envFile ? { envFile: config.envFile } : {}),
     };
@@ -599,7 +609,7 @@ export function createService(config: AppConfig) {
       );
       projects.setRuntime(options.runtime, options.runner, options.planner);
     }
-    return RuntimeSettingsSchema.parse(describeRuntime());
+    return RuntimeSettingsSchema.parse(await describeRuntime());
   });
 
   service.get('/api/chatgpt/models', async (_request, reply) => {

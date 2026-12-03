@@ -41,12 +41,12 @@ folder.
 
 The setup panel on the start screen offers:
 
-| Option                | What you need                                                                                                            |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| **Your ChatGPT plan** | Click **Sign in with ChatGPT**. Uses the plan you already pay for, with no API key.                                      |
-| **Claude**            | `ANTHROPIC_API_KEY` in the shell that starts Harness. Runs on the Claude Agent SDK and bills that key.                   |
-| **Open model**        | Any OpenAI-compatible endpoint: Groq's free tier, OpenRouter, Gemini, or Ollama locally. You enter the key in the panel. |
-| **Practice agents**   | Nothing. Simulated agents, useful for trying the app without spending anything.                                          |
+| Option                | What you need                                                                                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Your ChatGPT plan** | Click **Sign in with ChatGPT**. Uses the plan you already pay for, with no API key.                                                                                                               |
+| **Your Claude plan**  | Claude Code signed in on this computer (run `claude` once). Agents run on your Pro or Max plan; Harness never sees the login. An `ANTHROPIC_API_KEY`, if set, is used instead and billed per use. |
+| **Open model**        | Any OpenAI-compatible endpoint: Groq's free tier, OpenRouter, Gemini, or Ollama locally. You enter the key in the panel.                                                                          |
+| **Practice agents**   | Nothing. Simulated agents, useful for trying the app without spending anything.                                                                                                                   |
 
 Changes apply at once and are saved to `.env.local` (git-ignored). Keys
 are written there and never shown back. See `.env.example` for every

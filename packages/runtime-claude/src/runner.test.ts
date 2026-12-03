@@ -6,6 +6,7 @@ import {
   type FrameSource,
   type LiveTaskInput,
   type LiveTaskSink,
+  sdkOptions,
 } from './runner.js';
 
 const input: LiveTaskInput = {
@@ -185,5 +186,38 @@ describe('runLiveTask', () => {
     expect(thrown.batches.at(-1)).toEqual([
       { kind: 'fail', reason: 'socket closed' },
     ]);
+  });
+});
+
+describe('what the SDK may run without asking', () => {
+  const input = {
+    cwd: '/tmp/project',
+    model: 'sonnet' as const,
+    systemPrompt: 'x',
+    prompt: 'y',
+  };
+  const options = {
+    canUseTool: async () => ({ behavior: 'allow' as const }),
+    abortController: new AbortController(),
+  };
+
+  it('offers every tool but pre-approves only reading', () => {
+    const sdk = sdkOptions(input, options);
+    expect(sdk.tools).toEqual(
+      expect.arrayContaining(['Bash', 'Edit', 'Write']),
+    );
+    // allowedTools skips the permission check entirely, so commands and
+    // writes must never be in it: they go through canUseTool and the
+    // project's ask setting.
+    expect(sdk.allowedTools).toEqual(['Read', 'Grep', 'Glob']);
+    expect(sdk.canUseTool).toBe(options.canUseTool);
+    expect(sdk.permissionMode).toBe('default');
+  });
+
+  it('keeps writes behind a question for documents-only tasks too', () => {
+    const sdk = sdkOptions({ ...input, tools: 'docs' }, options);
+    expect(sdk.tools).toContain('Write');
+    expect(sdk.tools).not.toContain('Bash');
+    expect(sdk.allowedTools).not.toContain('Write');
   });
 });

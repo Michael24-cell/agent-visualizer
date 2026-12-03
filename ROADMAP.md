@@ -1,7 +1,9 @@
 # Roadmap to v0.1
 
-**Goal:** a stranger can clone this, run it, and see it do four things well.
-Nothing new is added until this list is done.
+**Goal (recalibrated 2026-12-03):** the app you open instead of Claude Code
+or Codex for daily work. It runs on the plans you already pay for, keeps every
+agent in one window, and is pleasant enough that working in it is not a chore.
+Then a stranger can clone it and see the same.
 
 ## What v0.1 is
 
@@ -9,8 +11,9 @@ A local app for planning, watching and checking the work of coding agents
 you already use.
 
 1. **Plan.** Say what you want; get a short plan you can edit and approve.
-2. **Run.** Agents do it here (Claude, ChatGPT plan, any OpenAI-compatible
-   model), or Claude Code, Codex or Cursor does it through MCP.
+2. **Run.** Agents run here on your own signed-in Claude Code and Codex
+   (your Claude and ChatGPT plans), or any OpenAI-compatible model. MCP
+   stays for when you are already in a terminal.
 3. **Check.** See every change, whether its checks passed, and undo it.
 4. **Control cost.** See what each task used, stop at a limit, and start new
    agents from short notes instead of rereading the project.
@@ -23,6 +26,29 @@ you already use.
   `connection.json` is readable only by its owner.
 - The MCP server answers a handshake, lists its tools and runs one.
 - No keys found in tracked files or history; no `.env` was ever committed.
+
+## 0. Run on what you already pay for (top priority)
+
+Today Claude needs a pay-per-token API key, and the ChatGPT plan runs
+through Harness's own agent loop, not Codex. Both change.
+
+- [x] **Claude on your Claude plan.** Harness runs agents through your
+      signed-in Claude Code (`claude auth status`; only the plan name is
+      read). Tested 2026-12-03 on Claude Pro with no API key. Fixed on the
+      way: edits and commands skipped the ask step on Claude (the SDK's
+      `allowedTools` means "never ask"); now only reads skip it. Anthropic
+      changed plan rules several times in 2026; recheck before release.
+- [ ] **Codex on your ChatGPT plan.** Run tasks through `codex app-server`
+      (the protocol Codex's own apps use), signed in with Codex's own
+      login. Keep Harness's ChatGPT sign-in only as a fallback.
+- [ ] **Pick per agent.** Each pane chooses Claude, Codex or an open model,
+      and can switch when one plan hits its limit.
+- [ ] **Plan headroom.** Show how much of each plan's limit is left (Codex
+      reports it; Claude from its logs), not only dollars.
+- [ ] **One window.** An installable app, not a browser tab you hunt for.
+- [ ] **Chat first.** Opening a project lands you in a conversation that
+      works like Claude Code; Plan, Review and Usage are side panels, not
+      separate places. Fewer names on screen.
 
 ## 1. Make what is built correct
 

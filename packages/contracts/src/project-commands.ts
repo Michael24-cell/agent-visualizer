@@ -393,6 +393,14 @@ export const RuntimeSettingsSchema = z.strictObject({
   tools: z.enum(['basic', 'full']).optional(),
   keyPresent: z.boolean(),
   claudeKeyPresent: z.boolean(),
+  // This computer's Claude Code, signed in to a Claude plan. Agents then
+  // run on that plan; Harness never handles the login.
+  claudePlan: z
+    .strictObject({
+      signedIn: z.boolean(),
+      plan: z.string().min(1).max(20).optional(),
+    })
+    .default({ signedIn: false }),
   chatgpt: ChatGptStatusSchema.extend({
     model: z.string().min(1),
   }),

@@ -78,8 +78,9 @@ export type FrameSource = (
   options: FrameSourceOptions,
 ) => AsyncIterable<SDKMessage>;
 
-// Tools a live agent may use. Read-only tools run without asking; the
-// SDK routes Bash and file writes through canUseTool first.
+// Tools a live agent may use. Only the read-only ones run without asking;
+// Bash and file writes go through canUseTool, so the project's ask
+// setting decides.
 export const LIVE_AGENT_TOOLS: readonly string[] = [
   'Read',
   'Grep',
@@ -99,25 +100,35 @@ export const LIVE_AGENT_TOOLS_DOCS: readonly string[] = [
   'Write',
 ];
 
+// Run without asking. In the SDK, `allowedTools` means exactly that (not
+// "the tools it may use"; that is `tools`), so it must never list Bash
+// or a tool that writes.
+export const READ_ONLY_TOOLS: readonly string[] = ['Read', 'Grep', 'Glob'];
+
+export function sdkOptions(
+  input: LiveTaskInput,
+  options: Parameters<FrameSource>[1],
+) {
+  const available =
+    input.tools === 'docs' ? LIVE_AGENT_TOOLS_DOCS : LIVE_AGENT_TOOLS;
+  return {
+    cwd: input.cwd,
+    model: AGENT_MODELS[input.model].modelId,
+    systemPrompt: input.systemPrompt,
+    tools: [...available],
+    allowedTools: available.filter((tool) => READ_ONLY_TOOLS.includes(tool)),
+    permissionMode: 'default' as const,
+    canUseTool: options.canUseTool,
+    abortController: options.abortController,
+    maxTurns: input.maxTurns ?? 40,
+    // The harness keeps its own history; nothing lands in ~/.claude.
+    persistSession: false,
+    settingSources: [],
+  };
+}
+
 export const sdkFrameSource: FrameSource = (input, options) =>
-  query({
-    prompt: input.prompt,
-    options: {
-      cwd: input.cwd,
-      model: AGENT_MODELS[input.model].modelId,
-      systemPrompt: input.systemPrompt,
-      allowedTools: [
-        ...(input.tools === 'docs' ? LIVE_AGENT_TOOLS_DOCS : LIVE_AGENT_TOOLS),
-      ],
-      permissionMode: 'default',
-      canUseTool: options.canUseTool,
-      abortController: options.abortController,
-      maxTurns: input.maxTurns ?? 40,
-      // The harness keeps its own history; nothing lands in ~/.claude.
-      persistSession: false,
-      settingSources: [],
-    },
-  });
+  query({ prompt: input.prompt, options: sdkOptions(input, options) });
 
 export function runLiveTask(
   input: LiveTaskInput,

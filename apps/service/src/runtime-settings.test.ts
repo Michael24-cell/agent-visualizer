@@ -45,7 +45,9 @@ describe('runtime settings', () => {
     temporaryDirectories.push(root);
     const envFile = join(root, '.env.local');
     writeFileSync(envFile, '# keep me\nHARNESS_RUNTIME=simulated\nOTHER=1\n');
-    const service = createService(config(envFile));
+    const service = createService(config(envFile), {
+      claudePlan: async () => ({ signedIn: false }),
+    });
     const headers = {
       origin: 'http://127.0.0.1:5173',
       'x-harness-session': 'a'.repeat(64),
@@ -103,7 +105,7 @@ describe('runtime settings', () => {
     expect(saved).toContain('HARNESS_LOCAL_API_KEY=gsk_test\n');
     expect(saved.match(/HARNESS_RUNTIME=/g)).toHaveLength(1);
 
-    // An empty key keeps the current one; Claude needs its env key.
+    // An empty key keeps the current one; Claude needs a key or a plan.
     const kept = await service.inject({
       method: 'POST',
       url: '/api/runtime',
@@ -118,6 +120,7 @@ describe('runtime settings', () => {
       payload: { kind: 'claude' },
     });
     expect(claude.statusCode).toBe(409);
+    expect(claude.json().error).toMatch(/not signed in to a Claude plan/);
 
     const back = await service.inject({
       method: 'POST',
@@ -129,6 +132,32 @@ describe('runtime settings', () => {
     expect(readFileSync(envFile, 'utf8')).toContain(
       'HARNESS_RUNTIME=simulated\n',
     );
+    await service.close();
+  });
+
+  it('runs Claude on the Claude plan Claude Code is signed in to, without a key', async () => {
+    const service = createService(config(), {
+      claudePlan: async () => ({ signedIn: true, plan: 'pro' }),
+    });
+    const headers = {
+      origin: 'http://127.0.0.1:5173',
+      'x-harness-session': 'a'.repeat(64),
+    };
+    const before = (
+      await service.inject({ method: 'GET', url: '/api/runtime', headers })
+    ).json();
+    expect(before).toMatchObject({
+      claudeKeyPresent: false,
+      claudePlan: { signedIn: true, plan: 'pro' },
+    });
+    const claude = await service.inject({
+      method: 'POST',
+      url: '/api/runtime',
+      headers,
+      payload: { kind: 'claude' },
+    });
+    expect(claude.statusCode).toBe(200);
+    expect(claude.json()).toMatchObject({ kind: 'claude' });
     await service.close();
   });
 });

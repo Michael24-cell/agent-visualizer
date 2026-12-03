@@ -11,7 +11,7 @@ import {
 } from './api';
 
 // One question: which account should agents use? Three answers that take
-// one click each — your ChatGPT plan, a Claude key, or practice agents
+// one click each — your ChatGPT plan, your Claude plan (or key), or practice agents
 // with no account — and, folded away, any other OpenAI-compatible model.
 // Keys and tokens are held by the service, never read back.
 
@@ -52,6 +52,14 @@ export function AccountChoice({
   const polling = useRef<number | undefined>(undefined);
   const chatgpt = settings?.chatgpt;
   const kind = settings?.kind;
+  // Claude runs on a key when one is set, otherwise on the plan Claude
+  // Code is signed in to.
+  const claudeReady = Boolean(
+    settings?.claudeKeyPresent || settings?.claudePlan.signedIn,
+  );
+  const claudePlanName = settings?.claudePlan.plan
+    ? ` ${settings.claudePlan.plan.charAt(0).toUpperCase()}${settings.claudePlan.plan.slice(1)}`
+    : '';
 
   useEffect(() => () => window.clearInterval(polling.current), []);
 
@@ -242,18 +250,20 @@ export function AccountChoice({
         </article>
 
         <article
-          className={`account-card ${kind === 'claude' ? 'is-on' : ''} ${settings && !settings.claudeKeyPresent ? 'is-off' : ''}`}
+          className={`account-card ${kind === 'claude' ? 'is-on' : ''} ${settings && !claudeReady ? 'is-off' : ''}`}
         >
           <h3>
-            A Claude key
+            {settings?.claudeKeyPresent ? 'A Claude key' : 'Your Claude plan'}
             {kind === 'claude' ? <em>In use</em> : null}
           </h3>
           <p>
             {settings?.claudeKeyPresent
               ? 'Your Anthropic API key is set. Billed per use by Anthropic.'
-              : 'Add ANTHROPIC_API_KEY to .env.local in the app folder, then restart the app.'}
+              : settings?.claudePlan.signedIn
+                ? `Runs on the Claude${claudePlanName} plan your Claude Code is signed in to. Counts toward its limits; nothing extra to pay.`
+                : 'Uses the Claude plan you already pay for. Run claude in a terminal once and sign in, then come back here.'}
           </p>
-          {settings?.claudeKeyPresent && kind !== 'claude' ? (
+          {claudeReady && kind !== 'claude' ? (
             <div className="account-actions">
               <button
                 type="button"
