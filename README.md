@@ -1,81 +1,161 @@
-# Visual Multi-Agent Harness
+# Harness
 
-Local-first control plane for planning, supervising, and verifying coding-agent work. This repository is currently at **Increment 2.5: Operational application shell**.
+A local app for planning, watching and checking the work of coding agents:
+its own agents, or Claude Code, Codex and Cursor through MCP. It does not
+come with a model of its own. It runs on what you already have: your
+ChatGPT plan, a Claude key, or any OpenAI-compatible model, including
+Ollama on your own computer.
 
-## Requirements
+Everything stays on your computer. There is no account, no hosting, and no
+telemetry.
 
-- Node.js 22 or newer
-- npm 10 or newer
+## What it does
 
-## Run
+1. **Plan.** Tell the Planner what you want and it drafts a short plan:
+   tasks, who does each one, and what each depends on. You edit and approve
+   it before anything runs.
+2. **Run.** Each agent gets its own conversation pane, like several Claude
+   Code windows side by side. Agents work in your project folder. Or let
+   Claude Code, Codex or Cursor take the tasks through MCP and report back.
+3. **Check.** Every file change, command and check result is recorded.
+   Review shows what each task changed and whether its checks passed. Undo
+   puts a task's files back.
+4. **Control cost.** Each task shows what it has used and can stop itself
+   at a dollar limit you set. New agents start from short handoff notes
+   instead of rereading the whole project.
+
+## Start
+
+You need Node.js 22.12 or newer.
 
 ```bash
 npm install
 npm start
 ```
 
-Builds the app the first time, starts it, and opens it in your browser at `http://127.0.0.1:4317`. One process serves both the interface and the API; the page receives its session as an HttpOnly cookie. Set `HARNESS_PORT` in `.env.local` if 4317 is taken, and `HARNESS_NO_OPEN=1` to skip opening the browser.
+The first start builds the app (about a minute) and opens it at
+`http://127.0.0.1:4317`. Choose where agents run and pick your project's
+folder.
+
+## Choose where agents run
+
+The setup panel on the start screen offers:
+
+| Option                | What you need                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **Your ChatGPT plan** | Click **Sign in with ChatGPT**. Uses the plan you already pay for, with no API key.                                      |
+| **Claude**            | `ANTHROPIC_API_KEY` in the shell that starts Harness. Runs on the Claude Agent SDK and bills that key.                   |
+| **Open model**        | Any OpenAI-compatible endpoint: Groq's free tier, OpenRouter, Gemini, or Ollama locally. You enter the key in the panel. |
+| **Practice agents**   | Nothing. Simulated agents, useful for trying the app without spending anything.                                          |
+
+Changes apply at once and are saved to `.env.local` (git-ignored). Keys
+are written there and never shown back. See `.env.example` for every
+setting.
+
+## Use it from Claude Code, Codex or Cursor
+
+Harness includes an MCP server. Add it to your tool once:
+
+```bash
+claude mcp add harness -- node /path/to/agent-visualizer/apps/mcp/bin/harness-mcp.mjs
+```
+
+Then, with Harness running, tell the tool something like _"Ask Harness for
+a plan to add invoice downloads, then do the tasks."_ The tool drafts a
+plan, takes one task at a time and reports each one back. Harness compares
+each report with what git shows changed, and the work shows up in Review.
+
+The setup for Codex and Cursor, plus the five tools and their limits, is
+in [docs/mcp.md](docs/mcp.md). This full loop has been run with Claude Code
+and with Codex.
+
+## Find your way around
+
+A project is a folder plus everything Harness knows about the work in it.
+
+- **Conversation.** One pane per agent, plus the **Planner**. Type to give
+  an agent work, `/chat` to talk without starting work, and `/stop` to stop
+  it. Each pane shows what the agent is doing, what its task has spent,
+  and whether it is waiting for its turn in the folder.
+- **Map.** The shape of the work: plan items, the tasks that took them, and
+  the files those tasks produced.
+- **Review.** Each finished task's changes and checks, with **Undo**.
+- **Overview.** What the project is, in a few lines. Agents read this
+  first.
+- **Plan.** The plan document. You and agents edit its sections.
+- **Playbook.** Optional. How agents should work here: hard rules,
+  preferences, skills, required checks and where they may write. Pinned per task, so a running task keeps the version it started
+  with.
+- **Files.** Documents and reports agents wrote, rendered and editable.
+- **Agents** and **History.** Who is on the project, and every event
+  recorded.
+
+## How it keeps cost and speed in check
+
+- **Short handoff notes.** A new agent gets the Overview and short notes on
+  the tasks it builds on, about 1,500 tokens, instead of rereading the
+  project. The Overview sits in the cached part of the prompt.
+- **Compaction.** After the 12 most recent finished tasks, older tasks set
+  aside their reads, searches and line diffs. Every check result and file
+  change stays, and the full detail is a click away (**Show** in the
+  conversation).
+- **Fast at any size.** Each agent step takes a few milliseconds even
+  after 120 tasks (`npm run bench:scale`).
+
+## Safety
+
+- The app listens only on `127.0.0.1` and needs a per-launch session token.
+  Requests from other websites are refused.
+- Folders can be attached only under your home folder (or
+  `HARNESS_FOLDER_ROOT`).
+- One task works in a folder at a time; the rest wait and start on their
+  own. Agents edit your folder directly, so this keeps their changes and
+  Undo apart. Claude Code and Codex follow the same rule through MCP.
+- Commands and file edits ask first unless you allow them. Stop works per
+  agent, at any time.
+- A task counts as done only when its required checks pass.
+- Your data lives in your operating system's app-data folder, not in the
+  repository. Set `HARNESS_DATA_DIR` to put it elsewhere.
+
+## Not there yet
+
+Planned for v0.1 in [ROADMAP.md](ROADMAP.md):
+
+- A Usage view with charts per agent and per task. Today usage shows per
+  task, and work done by Claude Code or Codex is not counted.
+- A Rules file that agents propose additions to and you approve.
+- Plan check-ins after a stretch of work.
+- Two Claude Code windows on one project can be handed the same task.
+- `next_task` approves an unstarted plan by itself. Approval in Harness
+  will be required.
 
 ## Develop
 
 ```bash
-npm install
-cp .env.example .env # optional
-npm run dev
+npm run dev      # client with hot reload at http://127.0.0.1:5173
+npm run verify   # format, lint, types, tests, build
 ```
 
-Open `http://127.0.0.1:5173`. The client proxies `/api` requests to the loopback-only service at `http://127.0.0.1:4317` (set `HARNESS_PORT` in `.env.local` if another program already uses that port; the proxy follows it). The root development command creates an unguessable per-launch session token and shares it with the service and development proxy without exposing it to client code. Browser origins are checked at the service boundary.
+`npm run dev` adds a demo project the first time it runs against a data
+folder.
 
-Local state is stored outside the repository in the operating system's user-data directory. Override it with an absolute `HARNESS_DATA_DIR` path when isolation is useful.
+This repository is one app in several packages:
 
-`npm run dev` sets `HARNESS_DEMO_PROJECT=1` so the service seeds one demo project ("Account preferences loop", two agents) the first time it starts against a data directory. The flag is off by default for `npm start`; without it the app opens on your own projects only.
+| Package                | Owns                                                                   |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `apps/client`          | The interface (React)                                                  |
+| `apps/service`         | The local server: commands, live runs, snapshots for Undo              |
+| `apps/mcp`             | The MCP server for Claude Code, Codex and Cursor                       |
+| `packages/contracts`   | Every event, command and response, as schemas                          |
+| `packages/domain`      | How events change a project, with no input/output                      |
+| `packages/persistence` | SQLite: the event log and saved projects                               |
+| `packages/runtime-*`   | One adapter per place agents run: Claude, OpenAI-compatible, simulated |
 
-## Verify
+Every change is an event in an append-only log. The project you see is
+rebuilt from those events, so History, Review and Undo all read the same
+record. Agent prose is never trusted as status: tasks finish on recorded
+checks and file changes.
 
-```bash
-npm run verify
-```
+## License
 
-Run migrations directly with `npm run db:migrate`. Migrations are transactional and safe to run repeatedly.
-
-The authenticated local service can execute deterministic development scenarios with `POST /api/simulated-runs` and retrieve the resulting authoritative projection with `GET /api/runs/:runId`. The visual product loop uses `POST /api/demo-runs`, typed advancement and approval commands, bounded cursor replay at `GET /api/runs/:runId/events`, and authoritative persisted-state refresh through `GET /api/workspace`. The replay endpoint returns events after a supplied cursor; it is useful recovery infrastructure, not an open live stream. The browser never owns execution status.
-
-### Projects, conversations, and agents (Increment 2.6)
-
-The product surface is a set of **conversations on one persisted project stream**: a coordinator thread and one thread per agent. `POST /api/projects` creates a project; `POST /api/projects/:id/threads/:ref/messages` posts to the coordinator or an agent (`intent: chat` never creates work, `start_work` does); `…/agents/:id/advance`, `…/agents/:id/stop`, `…/agents/:id/asks/:askId`, and `…/proposals/:id` drive work per agent; `…/method`, `…/method/overrides`, and `…/brief/fields/:fieldId` shape the project. Messages are read by cursor at `GET …/threads/:ref/messages` and events at `GET …/events`. Every mutating command carries a client `commandId` (retries are idempotent) and the `expectedSequence` of the thread, agent, proposal, brief, or method it targets. The coordinator and agents are deterministic simulators; see `docs/increment-2-6-handoff.md` for the event catalog, scripts, and keyword rules.
-
-The Increment 2 demo run (`/api/workspace`, `/api/demo-runs`, the "Plan demo" menu in the client) is a **compatibility path** kept for its regression tests; new work does not use the run stream. Real repository scanning and a live provider remain the next seam; no live provider is connected.
-
-### Runtime setup panel
-
-The start screen shows where agents run and a **change** link that opens a setup panel: Simulated, an open model (Groq free tier or Ollama presets, or any OpenAI-compatible endpoint, with the key entered there), or Claude (needs `ANTHROPIC_API_KEY` in the shell). Changes apply at once (`POST /api/runtime`) and are saved to `.env.local` when the app was started through `npm run dev` / `npm start`. Keys are written, never read back; `GET /api/runtime` only says whether one is set.
-
-### Configuration file
-
-Copy `.env.example` to `.env.local` (git-ignored) and fill in what you use; `npm run dev`, `npm start`, and `npm run smoke:local` read it. Variables already exported in the shell take precedence. Never commit keys.
-
-### Live agents (Claude Agent SDK)
-
-Agents run on Claude when `ANTHROPIC_API_KEY` is set in the shell that starts the service (`HARNESS_RUNTIME=simulated` forces the simulator; `HARNESS_RUNTIME=live` forces live). The key is read only for its presence; the SDK subprocess inherits it. In live mode a task starts a `query()` in the project's attached folder with the agent's chosen model (`…/agents/:id/model`), streams the SDK frames through `@harness/runtime-claude` into the same events the simulator emits (messages, checks from `Bash`, diff outputs from file edits, asks from permission prompts), pauses the run on an Ask until it is decided, and aborts it on Stop. Attaching a folder is required before live work starts; the coordinator stays simulated; plain chat on a live agent thread is not forwarded into a running task yet. Pay-per-token: the SDK bills the key directly.
-
-### Local and hosted open models (OpenAI-compatible)
-
-`HARNESS_RUNTIME=local` runs agent tasks on any OpenAI-compatible chat endpoint through `@harness/runtime-openai`, which owns a small tool loop (read, list, search, run command, edit, write; every path confined to the attached folder) and emits the same events as the other runtimes. Defaults target Ollama: `HARNESS_LOCAL_BASE_URL=http://127.0.0.1:11434/v1`, `HARNESS_LOCAL_MODEL=qwen2.5-coder:7b`; set `HARNESS_LOCAL_API_KEY` for hosted endpoints (Groq, Gemini, OpenRouter). All agents share the configured model; the pane header shows its name. Commands and file changes still ask first, and Stop aborts the run.
-
-### Use it from Claude Code, Codex or Cursor (MCP)
-
-`apps/mcp` is a local MCP server: an agent tool starts it (`node apps/mcp/bin/harness-mcp.mjs`) and can then draft a plan with the Planner, take tasks one at a time, and report them back, with each report checked against git. Setup and limits: [docs/mcp.md](docs/mcp.md).
-
-## Boundaries that must remain stable
-
-- Tasks are durable; runtime processes are replaceable workers.
-- Authoritative state comes from structured events and inspected system state, not agent prose.
-- Writing work must not silently modify the user's original branch or working directory.
-- Runtime/provider behavior stays behind adapters.
-- Methodology and skill versions are pinned for active sessions.
-- Permission or scope expansion, destructive actions, pushes, and deployments require visible gates.
-- Completion requires evidence.
-- Category color and execution status are separate visual dimensions.
-- One agent is preferred unless parallel work is justified.
-
-The workspaces form one deployable modular monolith. `apps/client` owns presentation, `apps/service` owns the local application boundary, `packages/domain` owns pure transitions and projections, and packages isolate contracts, configuration, persistence, and runtime adapters.
+[MIT](LICENSE)
