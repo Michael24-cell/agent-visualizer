@@ -92,6 +92,7 @@ export function runtimeLabel(runtime: ProjectResponse['runtime']): string {
   if (runtime.provider === 'chatgpt')
     return `ChatGPT plan · ${runtime.model ?? 'default model'}`;
   if (runtime.provider === 'openai') return runtime.model ?? 'Local model';
+  if (runtime.provider === 'codex') return 'Codex · ChatGPT plan';
   return 'Claude';
 }
 
@@ -105,7 +106,10 @@ export function runtimeNote(runtime: ProjectResponse['runtime']): string {
   if (runtime.provider === 'openai') {
     return `Agents run on ${runtime.model ?? 'your model'}.`;
   }
-  return 'Agents run on Claude with your API key.';
+  if (runtime.provider === 'codex') {
+    return "Agents run on the Codex installed here, on your ChatGPT plan — no API key; it counts against your plan's usage.";
+  }
+  return 'Agents run on Claude: your Claude plan through Claude Code, or your API key if one is set.';
 }
 
 export function methodNote(project: ProjectResponse): string {

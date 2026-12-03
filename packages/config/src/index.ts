@@ -26,8 +26,9 @@ const EnvironmentSchema = z.object({
   // 'auto' runs on Claude when a key is present, otherwise the simulator.
   // 'local' runs on an OpenAI-compatible endpoint such as Ollama.
   // 'chatgpt' runs on the signed-in ChatGPT plan (Sign in with ChatGPT).
+  // 'codex' runs on this computer's Codex, signed in with its own login.
   HARNESS_RUNTIME: z
-    .enum(['auto', 'simulated', 'claude', 'live', 'local', 'chatgpt'])
+    .enum(['auto', 'simulated', 'claude', 'live', 'local', 'chatgpt', 'codex'])
     .default('auto'),
   // gpt-6.1-sol is the model OpenAI's plan-usage examples use.
   HARNESS_CHATGPT_MODEL: z.string().min(1).default('gpt-6.1-sol'),
@@ -86,6 +87,7 @@ export type RuntimeConfig =
   | { readonly kind: 'simulated' }
   | { readonly kind: 'claude' }
   | { readonly kind: 'chatgpt'; readonly model: string }
+  | { readonly kind: 'codex' }
   | {
       readonly kind: 'openai';
       readonly baseUrl: string;
@@ -193,6 +195,8 @@ function runtimeFrom(
       return { kind: 'claude' };
     case 'chatgpt':
       return { kind: 'chatgpt', model: environment.HARNESS_CHATGPT_MODEL };
+    case 'codex':
+      return { kind: 'codex' };
     case 'local':
       return {
         kind: 'openai',

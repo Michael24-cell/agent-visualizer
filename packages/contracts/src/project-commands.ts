@@ -182,7 +182,7 @@ export const RuntimeInfoSchema = z.strictObject({
   mode: z.enum(['simulated', 'live']),
   // Which live runtime: Claude via the Agent SDK, or any OpenAI-compatible
   // endpoint (Ollama locally, hosted APIs). Absent when simulated.
-  provider: z.enum(['claude', 'openai', 'chatgpt']).optional(),
+  provider: z.enum(['claude', 'openai', 'chatgpt', 'codex']).optional(),
   // The model name for openai runtimes, where every agent shares one.
   model: z.string().min(1).optional(),
 });
@@ -387,7 +387,7 @@ export const ChatGptStatusSchema = z.strictObject({
 });
 
 export const RuntimeSettingsSchema = z.strictObject({
-  kind: z.enum(['simulated', 'claude', 'openai', 'chatgpt']),
+  kind: z.enum(['simulated', 'claude', 'openai', 'chatgpt', 'codex']),
   baseUrl: z.string().url().optional(),
   model: z.string().min(1).optional(),
   tools: z.enum(['basic', 'full']).optional(),
@@ -401,6 +401,14 @@ export const RuntimeSettingsSchema = z.strictObject({
       plan: z.string().min(1).max(20).optional(),
     })
     .default({ signedIn: false }),
+  // This computer's Codex, signed in with ChatGPT. Agents then run on
+  // Codex itself, on that plan; Harness never handles the login.
+  codexPlan: z
+    .strictObject({
+      signedIn: z.boolean(),
+      plan: z.string().min(1).max(20).optional(),
+    })
+    .default({ signedIn: false }),
   chatgpt: ChatGptStatusSchema.extend({
     model: z.string().min(1),
   }),
@@ -409,7 +417,7 @@ export const RuntimeSettingsSchema = z.strictObject({
 });
 
 export const RuntimeUpdateSchema = z.strictObject({
-  kind: z.enum(['simulated', 'claude', 'openai', 'chatgpt']),
+  kind: z.enum(['simulated', 'claude', 'openai', 'chatgpt', 'codex']),
   baseUrl: z.string().url().optional(),
   model: z.string().min(1).optional(),
   tools: z.enum(['basic', 'full']).optional(),

@@ -57,6 +57,9 @@ export function AccountChoice({
   const claudeReady = Boolean(
     settings?.claudeKeyPresent || settings?.claudePlan.signedIn,
   );
+  const codexPlanName = settings?.codexPlan.plan
+    ? ` ${settings.codexPlan.plan.charAt(0).toUpperCase()}${settings.codexPlan.plan.slice(1)}`
+    : '';
   const claudePlanName = settings?.claudePlan.plan
     ? ` ${settings.claudePlan.plan.charAt(0).toUpperCase()}${settings.claudePlan.plan.slice(1)}`
     : '';
@@ -178,16 +181,42 @@ export function AccountChoice({
 
       <div className="account-cards">
         <article
+          className={`account-card ${kind === 'codex' ? 'is-on' : ''} ${settings && !settings.codexPlan.signedIn ? 'is-off' : ''}`}
+        >
+          <h3>
+            Codex on your ChatGPT plan
+            {kind === 'codex' ? <em>In use</em> : null}
+          </h3>
+          <p>
+            {settings?.codexPlan.signedIn
+              ? `Runs on the Codex installed here, signed in to ChatGPT${codexPlanName}. Counts toward its limits; nothing extra to pay.`
+              : 'Uses the Codex you already have. Run codex in a terminal once and sign in with ChatGPT, then come back here.'}
+          </p>
+          {settings?.codexPlan.signedIn && kind !== 'codex' ? (
+            <div className="account-actions">
+              <button
+                type="button"
+                className="primary-action small"
+                disabled={busy}
+                onClick={() => void choose({ kind: 'codex' })}
+              >
+                Use Codex
+              </button>
+            </div>
+          ) : null}
+        </article>
+
+        <article
           className={`account-card ${kind === 'chatgpt' ? 'is-on' : ''}`}
         >
           <h3>
-            Your ChatGPT plan
+            ChatGPT sign-in, without Codex
             {kind === 'chatgpt' ? <em>In use</em> : null}
           </h3>
           <p>
             {chatgpt?.signedIn
               ? `Signed in${chatgpt.email ? ` as ${chatgpt.email}` : ''}. Uses your plan's allowance, no API key.`
-              : 'Uses the plan you already pay for. Sign in once; no API key.'}
+              : 'For computers without Codex. Harness runs its own simpler agent on your plan. Sign in once; no API key.'}
           </p>
           {chatgpt?.signedIn ? (
             <div className="account-actions">

@@ -42,19 +42,27 @@ export function parseAuthStatus(raw: string): ClaudePlanStatus {
     : { signedIn: true };
 }
 
-// Asked again at most every 30 seconds, so the setup panel stays quick.
 export function claudePlanReader(read: ReadAuthStatus = readWithCli) {
-  let cached: { at: number; status: ClaudePlanStatus } | undefined;
-  return async (): Promise<ClaudePlanStatus> => {
-    if (cached && Date.now() - cached.at < 30_000) return cached.status;
-    let status: ClaudePlanStatus;
+  return cached(async () => {
     try {
-      status = parseAuthStatus(await read());
+      return parseAuthStatus(await read());
     } catch {
       // No Claude Code here, or it did not answer: no plan to use.
-      status = { signedIn: false };
+      return { signedIn: false };
     }
-    cached = { at: Date.now(), status };
-    return status;
+  });
+}
+
+// Asked again at most every 30 seconds, so the setup panel stays quick.
+// Used for Codex's sign-in too.
+export function cached(
+  read: () => Promise<ClaudePlanStatus>,
+): () => Promise<ClaudePlanStatus> {
+  let last: { at: number; status: Promise<ClaudePlanStatus> } | undefined;
+  return () => {
+    if (!last || Date.now() - last.at >= 30_000) {
+      last = { at: Date.now(), status: read() };
+    }
+    return last.status;
   };
 }

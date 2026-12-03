@@ -1,5 +1,10 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { claudePlanReader, type ClaudePlanStatus } from './claude-plan.js';
+import { readCodexAccount, runCodexTask } from '@harness/runtime-codex';
+import {
+  cached,
+  claudePlanReader,
+  type ClaudePlanStatus,
+} from './claude-plan.js';
 import Fastify from 'fastify';
 import { z } from 'zod';
 import type { AppConfig, RuntimeConfig } from '@harness/config';
@@ -86,7 +91,7 @@ function runtimeOptions(
 ): {
   runtime: {
     mode: 'simulated' | 'live';
-    provider?: 'claude' | 'openai' | 'chatgpt';
+    provider?: 'claude' | 'openai' | 'chatgpt' | 'codex';
     model?: string;
   };
   runner?: TaskRunner;
@@ -104,7 +109,7 @@ function runtimeChoice(
 ): {
   runtime: {
     mode: 'simulated' | 'live';
-    provider?: 'claude' | 'openai' | 'chatgpt';
+    provider?: 'claude' | 'openai' | 'chatgpt' | 'codex';
     model?: string;
   };
   runner?: TaskRunner;
@@ -129,6 +134,12 @@ function runtimeChoice(
       return {
         runtime: { mode: 'live', provider: 'claude' },
         runner: (input, sink) => runLiveTask(input, sink),
+      };
+    case 'codex':
+      // This computer's Codex, on the ChatGPT plan it is signed in with.
+      return {
+        runtime: { mode: 'live', provider: 'codex' },
+        runner: (input, sink) => runCodexTask(input, sink),
       };
     case 'openai':
       return {
@@ -195,9 +206,13 @@ function demoErrorStatus(error: DemoCommandError): 400 | 404 | 409 {
 
 export function createService(
   config: AppConfig,
-  deps: { readonly claudePlan?: () => Promise<ClaudePlanStatus> } = {},
+  deps: {
+    readonly claudePlan?: () => Promise<ClaudePlanStatus>;
+    readonly codexPlan?: () => Promise<ClaudePlanStatus>;
+  } = {},
 ) {
   const claudePlan = deps.claudePlan ?? claudePlanReader();
+  const codexPlan = deps.codexPlan ?? cached(() => readCodexAccount());
   const service = Fastify({ logger: true });
   const store = openHarnessDatabase(config.databasePath);
   const eventStore = new SqliteEventStore(store.database);
@@ -515,6 +530,13 @@ export function createService(
         code: 'invalid_transition',
       });
     }
+    if (body.kind === 'codex' && !(await codexPlan()).signedIn) {
+      return reply.code(409).send({
+        error:
+          'Codex is not signed in with ChatGPT here. Run codex in a terminal and sign in, then try again.',
+        code: 'invalid_transition',
+      });
+    }
     if (body.kind === 'chatgpt' && !chatgpt.signedIn) {
       return reply.code(409).send({
         error: 'Sign in with ChatGPT first, then choose it as the runtime.',
@@ -532,6 +554,8 @@ export function createService(
         apiKey: body.apiKey ? body.apiKey : local.apiKey,
       };
       currentRuntime = { kind: 'openai', ...local };
+    } else if (body.kind === 'codex') {
+      currentRuntime = { kind: 'codex' };
     } else {
       currentRuntime = { kind: body.kind };
     }
@@ -574,6 +598,7 @@ export function createService(
       keyPresent: Boolean(local.apiKey),
       claudeKeyPresent,
       claudePlan: await claudePlan(),
+      codexPlan: await codexPlan(),
       chatgpt: { ...chatgpt.status(), model: chatgptModel },
       ...(config.envFile ? { envFile: config.envFile } : {}),
     };

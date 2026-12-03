@@ -316,6 +316,10 @@ function ModelSelect({
     };
   }, [byEndpoint]);
 
+  // Codex uses the model set in its own settings; choosing per agent
+  // comes later.
+  if (provider === 'codex') return null;
+
   if (byEndpoint) {
     const current = agent.endpointModel ?? project.runtime.model ?? '';
     const options = [...new Set([current, ...(models ?? [])])].filter(Boolean);

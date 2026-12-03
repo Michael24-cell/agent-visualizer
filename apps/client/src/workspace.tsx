@@ -645,7 +645,9 @@ function SpendControl({
   const limit = project.projection.project.spendLimit?.perTaskUsd;
   const spend = projectSpend(project.projection);
   const onPlan =
-    project.runtime.mode === 'live' && project.runtime.provider === 'chatgpt';
+    project.runtime.mode === 'live' &&
+    (project.runtime.provider === 'chatgpt' ||
+      project.runtime.provider === 'codex');
   const choices: number[] =
     limit === undefined || SPEND_LIMITS.includes(limit as never)
       ? [...SPEND_LIMITS]

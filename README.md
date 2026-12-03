@@ -41,12 +41,13 @@ folder.
 
 The setup panel on the start screen offers:
 
-| Option                | What you need                                                                                                                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Your ChatGPT plan** | Click **Sign in with ChatGPT**. Uses the plan you already pay for, with no API key.                                                                                                               |
-| **Your Claude plan**  | Claude Code signed in on this computer (run `claude` once). Agents run on your Pro or Max plan; Harness never sees the login. An `ANTHROPIC_API_KEY`, if set, is used instead and billed per use. |
-| **Open model**        | Any OpenAI-compatible endpoint: Groq's free tier, OpenRouter, Gemini, or Ollama locally. You enter the key in the panel.                                                                          |
-| **Practice agents**   | Nothing. Simulated agents, useful for trying the app without spending anything.                                                                                                                   |
+| Option                         | What you need                                                                                                                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Codex on your ChatGPT plan** | Codex installed and signed in with ChatGPT (run `codex` once). Agents run on Codex itself, on your Plus or Pro plan; Harness never sees the login.                                                |
+| **ChatGPT without Codex**      | Click **Sign in with ChatGPT**. Harness runs its own simpler agent on your plan, with no API key.                                                                                                 |
+| **Your Claude plan**           | Claude Code signed in on this computer (run `claude` once). Agents run on your Pro or Max plan; Harness never sees the login. An `ANTHROPIC_API_KEY`, if set, is used instead and billed per use. |
+| **Open model**                 | Any OpenAI-compatible endpoint: Groq's free tier, OpenRouter, Gemini, or Ollama locally. You enter the key in the panel.                                                                          |
+| **Practice agents**            | Nothing. Simulated agents, useful for trying the app without spending anything.                                                                                                                   |
 
 Changes apply at once and are saved to `.env.local` (git-ignored). Keys
 are written there and never shown back. See `.env.example` for every

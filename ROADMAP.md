@@ -38,9 +38,18 @@ through Harness's own agent loop, not Codex. Both change.
       way: edits and commands skipped the ask step on Claude (the SDK's
       `allowedTools` means "never ask"); now only reads skip it. Anthropic
       changed plan rules several times in 2026; recheck before release.
-- [ ] **Codex on your ChatGPT plan.** Run tasks through `codex app-server`
-      (the protocol Codex's own apps use), signed in with Codex's own
-      login. Keep Harness's ChatGPT sign-in only as a fallback.
+- [x] **Codex on your ChatGPT plan.** Harness runs agents on the Codex
+      installed here through `codex app-server`, with Codex's own sign-in
+      (only the plan name is read). Codex asks before commands and edits;
+      those go to Harness's ask step. Tested 2026-12-03 on ChatGPT Plus.
+      Harness's own ChatGPT sign-in stays as the fallback without Codex.
+- [ ] **See what really changed.** Agents often change files through the
+      shell (`printf >>`, `sed -i`), which Review does not see as a file
+      change. After each task, read the change from git, as the MCP path
+      already does.
+- [ ] **Fewer questions for harmless commands.** One line took four
+      approvals on Codex (`git status`, `cat`). Let reads and searches run
+      without asking; keep asking for anything that changes something.
 - [ ] **Pick per agent.** Each pane chooses Claude, Codex or an open model,
       and can switch when one plan hits its limit.
 - [ ] **Plan headroom.** Show how much of each plan's limit is left (Codex
@@ -104,7 +113,8 @@ each thing, nothing on screen that does not help you decide or act.
 - [ ] **Plan check-ins.** After a stretch of work, suggest updating the plan
       from what was done; you accept or ignore it.
 - [ ] **Design pass.** One visual language across Home, workspace, Map,
-      Review and Usage. Tested by someone seeing it cold.
+      Review and Usage. Tested by someone seeing it cold. Known: the start
+      screen runs off the right edge in a narrow window.
 
 ## 4. Safe and clean to publish
 

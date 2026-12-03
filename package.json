@@ -12,6 +12,7 @@
     "packages/runtime-simulated",
     "packages/runtime-claude",
     "packages/runtime-openai",
+    "packages/runtime-codex",
     "apps/service",
     "apps/mcp",
     "apps/client"

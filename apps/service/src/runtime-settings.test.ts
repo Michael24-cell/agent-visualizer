@@ -47,6 +47,7 @@ describe('runtime settings', () => {
     writeFileSync(envFile, '# keep me\nHARNESS_RUNTIME=simulated\nOTHER=1\n');
     const service = createService(config(envFile), {
       claudePlan: async () => ({ signedIn: false }),
+      codexPlan: async () => ({ signedIn: false }),
     });
     const headers = {
       origin: 'http://127.0.0.1:5173',
@@ -138,6 +139,7 @@ describe('runtime settings', () => {
   it('runs Claude on the Claude plan Claude Code is signed in to, without a key', async () => {
     const service = createService(config(), {
       claudePlan: async () => ({ signedIn: true, plan: 'pro' }),
+      codexPlan: async () => ({ signedIn: false }),
     });
     const headers = {
       origin: 'http://127.0.0.1:5173',
@@ -158,6 +160,47 @@ describe('runtime settings', () => {
     });
     expect(claude.statusCode).toBe(200);
     expect(claude.json()).toMatchObject({ kind: 'claude' });
+    await service.close();
+  });
+
+  it('runs on Codex when Codex is signed in with ChatGPT, and refuses otherwise', async () => {
+    let signedIn = false;
+    const service = createService(config(), {
+      claudePlan: async () => ({ signedIn: false }),
+      codexPlan: async () =>
+        signedIn ? { signedIn: true, plan: 'plus' } : { signedIn: false },
+    });
+    const headers = {
+      origin: 'http://127.0.0.1:5173',
+      'x-harness-session': 'a'.repeat(64),
+    };
+    const refused = await service.inject({
+      method: 'POST',
+      url: '/api/runtime',
+      headers,
+      payload: { kind: 'codex' },
+    });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error).toMatch(/Codex is not signed in/);
+
+    signedIn = true;
+    const codex = await service.inject({
+      method: 'POST',
+      url: '/api/runtime',
+      headers,
+      payload: { kind: 'codex' },
+    });
+    expect(codex.statusCode).toBe(200);
+    expect(codex.json()).toMatchObject({
+      kind: 'codex',
+      codexPlan: { signedIn: true, plan: 'plus' },
+    });
+    const list = ProjectListResponseSchema.parse(
+      (
+        await service.inject({ method: 'GET', url: '/api/projects', headers })
+      ).json(),
+    );
+    expect(list.runtime).toEqual({ mode: 'live', provider: 'codex' });
     await service.close();
   });
 });
