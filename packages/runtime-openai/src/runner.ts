@@ -6,6 +6,8 @@ import {
 import {
   permissionAsk,
   type LiveTask,
+  declineMessage,
+  type AskAnswer,
   type LiveTaskInput,
   type LiveTaskSink,
 } from '@harness/runtime-claude';
@@ -414,29 +416,25 @@ export function runOpenAiTask(
           );
           const args = parseArguments(call.function.arguments);
           let result: { text: string; isError?: boolean };
-          if (!tool) {
-            result = {
-              text: `Unknown tool ${call.function.name}.`,
-              isError: true,
-            };
-          } else if (
-            tool.sdkName === 'Edit' &&
-            typeof args.path === 'string' &&
-            !readPaths.has(args.path)
-          ) {
-            result = {
-              text: `Read ${args.path} with read_file before editing it, so old_text matches the real contents.`,
-              isError: true,
-            };
-          } else if (
-            tool.needsPermission &&
-            (await sink.ask(
-              permissionAsk(tool.sdkName, sdkInput(tool, args)),
-            )) !== 'approved'
-          ) {
-            emit([{ kind: 'fail', reason: `You declined: ${tool.sdkName}.` }]);
-            stopped = true;
-            return;
+          const blocked = !tool
+            ? `Unknown tool ${call.function.name}.`
+            : tool.sdkName === 'Edit' &&
+                typeof args.path === 'string' &&
+                !readPaths.has(args.path)
+              ? `Read ${args.path} with read_file before editing it, so old_text matches the real contents.`
+              : undefined;
+          const answer: AskAnswer =
+            tool && !blocked && tool.needsPermission
+              ? await sink.ask(
+                  permissionAsk(tool.sdkName, sdkInput(tool, args)),
+                )
+              : 'approved';
+          if (stopped) return;
+          if (!tool || blocked) {
+            result = { text: blocked ?? 'Unknown tool.', isError: true };
+          } else if (answer !== 'approved') {
+            // Declined: the agent hears it and carries on another way.
+            result = { text: declineMessage(answer), isError: true };
           } else {
             try {
               result = await tool.run(args, {

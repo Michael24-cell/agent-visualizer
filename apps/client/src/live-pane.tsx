@@ -27,6 +27,7 @@ import {
   type ProjectResponse,
   type Proposal,
   type TaskDetail,
+  commandRuleFor,
 } from '@harness/contracts';
 import { Markdown } from './markdown';
 import {
@@ -34,6 +35,7 @@ import {
   advanceAgent,
   listRuntimeModels,
   decideAsk,
+  type AskTrust,
   decideProposal,
   postMessage,
   readMessages,
@@ -239,43 +241,118 @@ function AskCard({
 }: {
   ask: Ask;
   busy: boolean;
-  onDecide: (decision: 'approved' | 'denied', trust?: 'once' | 'task') => void;
+  onDecide: (
+    decision: 'approved' | 'denied',
+    trust?: AskTrust,
+    note?: string,
+  ) => void;
 }) {
+  const [denying, setDenying] = useState(false);
+  const [note, setNote] = useState('');
+  const isCommand = ask.action === 'Run Bash';
+  const isEdit = !isCommand && /^Run (Edit|Write|MultiEdit)/.test(ask.action);
+  const rule = isCommand ? commandRuleFor(ask.scope) : undefined;
+  const deny = () => onDecide('denied', 'once', note.trim() || undefined);
   return (
     <li className="line">
       <div className="ask is-pending">
-        <strong>{ask.action}</strong>
-        <p>{ask.reason}</p>
+        <strong>
+          {isCommand
+            ? 'Run this command?'
+            : isEdit
+              ? 'Make this change?'
+              : ask.action}
+        </strong>
         <p className="ask-scope">
-          <code>{ask.scope}</code> · {ask.consequences}
+          <code>{ask.scope}</code>
         </p>
-        <div className="ask-actions">
-          <button
-            type="button"
-            className="primary-action"
-            disabled={busy}
-            onClick={() => onDecide('approved')}
+        {/needs your permission before it runs\.$/.test(ask.reason) ? null : (
+          <p>{ask.reason}</p>
+        )}
+        {denying ? (
+          <form
+            className="ask-deny"
+            onSubmit={(event) => {
+              event.preventDefault();
+              deny();
+            }}
           >
-            Approve
-          </button>
-          <button
-            type="button"
-            className="secondary-action"
-            disabled={busy}
-            title="Approve this and every later action in this task without asking"
-            onClick={() => onDecide('approved', 'task')}
-          >
-            Approve all for this task
-          </button>
-          <button
-            type="button"
-            className="secondary-action"
-            disabled={busy}
-            onClick={() => onDecide('denied')}
-          >
-            Deny
-          </button>
-        </div>
+            <input
+              autoFocus
+              value={note}
+              maxLength={500}
+              placeholder="What should it do instead? (optional)"
+              aria-label="What the agent should do instead"
+              onChange={(event) => setNote(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') setDenying(false);
+              }}
+            />
+            <div className="ask-actions">
+              <button type="submit" className="primary-action" disabled={busy}>
+                Say no
+              </button>
+              <button
+                type="button"
+                className="secondary-action"
+                disabled={busy}
+                onClick={() => setDenying(false)}
+              >
+                Back
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="ask-actions">
+            <button
+              type="button"
+              className="primary-action"
+              disabled={busy}
+              onClick={() => onDecide('approved')}
+            >
+              Yes
+            </button>
+            {rule ? (
+              <button
+                type="button"
+                className="secondary-action"
+                disabled={busy}
+                title="Commands starting with this run without asking in this project. Remove the rule from Asks."
+                onClick={() => onDecide('approved', 'command')}
+              >
+                Yes, and don&apos;t ask again for <code>{rule}</code>
+              </button>
+            ) : isEdit ? (
+              <button
+                type="button"
+                className="secondary-action"
+                disabled={busy}
+                title="File changes go ahead from now on in this project; commands still ask. Change it under Asks."
+                onClick={() => onDecide('approved', 'edits')}
+              >
+                Yes, and accept edits from now on
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="secondary-action"
+                disabled={busy}
+                title="Approve this and every later action in this task without asking"
+                onClick={() => onDecide('approved', 'task')}
+              >
+                Yes, for the rest of this task
+              </button>
+            )}
+            <button
+              type="button"
+              className="secondary-action"
+              disabled={busy}
+              onClick={() => setDenying(true)}
+            >
+              No…
+            </button>
+          </div>
+        )}
       </div>
     </li>
   );
@@ -1060,7 +1137,8 @@ export function LivePane({
   };
   const decideOpenAsk = (
     decision: 'approved' | 'denied',
-    trust: 'once' | 'task' = 'once',
+    trust: AskTrust = 'once',
+    note?: string,
   ) => {
     if (target.kind !== 'agent' || !openAsk) return;
     const agent = target.agent;
@@ -1073,12 +1151,17 @@ export function LivePane({
           agent.lastSequence,
           decision,
           trust,
+          note,
         ),
       decision === 'denied'
-        ? 'Denied.'
+        ? 'Said no.'
         : trust === 'task'
           ? 'Approved — the rest of this task runs without asking.'
-          : 'Approved.',
+          : trust === 'command'
+            ? 'Approved — that command runs without asking from now on.'
+            : trust === 'edits'
+              ? 'Approved — edits go ahead from now on.'
+              : 'Approved.',
     );
   };
   const decideOpenProposal = (

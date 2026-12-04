@@ -47,9 +47,12 @@ through Harness's own agent loop, not Codex. Both change.
       shell (`printf >>`, `sed -i`), which Review does not see as a file
       change. After each task, read the change from git, as the MCP path
       already does.
-- [ ] **Fewer questions for harmless commands.** One line took four
-      approvals on Codex (`git status`, `cat`). Let reads and searches run
-      without asking; keep asking for anything that changes something.
+- [x] **Asks that work like Claude Code.** Commands that only read
+      (`git status`, `cat`, `sed -n`, `rg`) run without asking. A command
+      ask offers "don't ask again for `npm test`" (a project rule, removable
+      in the sidebar); an edit ask offers "accept edits from now on". Saying
+      no takes a note, and the agent hears it and carries on instead of the
+      task failing. Same on Claude, Codex and open models.
 - [ ] **Pick per agent.** Each pane chooses Claude, Codex or an open model,
       and can switch when one plan hits its limit.
 - [ ] **Plan headroom.** Show how much of each plan's limit is left (Codex

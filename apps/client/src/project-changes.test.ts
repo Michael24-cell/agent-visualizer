@@ -148,7 +148,7 @@ describe('buildChanges', () => {
       ['file', 'README.md'],
       ['check', 'Failed: npm test'],
       ['task', 'Failed “Add a line”'],
-      ['setting', 'Asks: task'],
+      ['setting', 'Asks: Ask once per task'],
     ]);
     const file = changes.find((change) => change.kind === 'file')!;
     expect(file).toMatchObject({

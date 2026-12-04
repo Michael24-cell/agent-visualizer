@@ -114,8 +114,10 @@ A project is a folder plus everything Harness knows about the work in it.
 - One task works in a folder at a time; the rest wait and start on their
   own. Agents edit your folder directly, so this keeps their changes and
   Undo apart. Claude Code and Codex follow the same rule through MCP.
-- Commands and file edits ask first unless you allow them. Stop works per
-  agent, at any time.
+- Commands and file edits ask first, as in Claude Code. Commands that
+  only read run without asking; you can allow a command such as
+  `npm test` for the project, or accept edits from now on. Saying no
+  tells the agent what to do instead. Stop works per agent, at any time.
 - A task counts as done only when its required checks pass.
 - Your data lives in your operating system's app-data folder, not in the
   repository. Set `HARNESS_DATA_DIR` to put it elsewhere.

@@ -13,6 +13,7 @@ import {
   listProjects,
   setSpendLimit,
   setTrust,
+  removeCommandRule,
 } from './api';
 import {
   PLAN_SECTIONS,
@@ -422,6 +423,14 @@ export function Workspace({
               ))}
             </select>
           </label>
+          <CommandRules
+            project={project}
+            onSaved={(result, note) => {
+              updateProject(result);
+              onNotice(note);
+            }}
+            onError={onError}
+          />
           <SpendControl
             project={project}
             onSaved={(result, note) => {
@@ -711,5 +720,55 @@ function SpendControl({
         <span>{describeSpend(spend.total)}</span>
       </p>
     </>
+  );
+}
+
+// The project's "don't ask again" rules, each removable.
+function CommandRules({
+  project,
+  onSaved,
+  onError,
+}: {
+  project: ProjectResponse;
+  onSaved: (project: ProjectResponse, note: string) => void;
+  onError: (message: string) => void;
+}) {
+  const rules = project.projection.project.commandRules ?? [];
+  if (rules.length === 0) return null;
+  return (
+    <div className="ws-rules">
+      <span>Runs without asking</span>
+      <ul>
+        {rules.map((rule) => (
+          <li key={rule}>
+            <code>{rule}</code>
+            <button
+              type="button"
+              aria-label={`Ask again before ${rule}`}
+              title="Ask again before this command"
+              onClick={() =>
+                void removeCommandRule(
+                  project.projection.projectId,
+                  project.projection.lastSequence,
+                  rule,
+                )
+                  .then((result) =>
+                    onSaved(result.project, `Asks again before ${rule}.`),
+                  )
+                  .catch((error: unknown) =>
+                    onError(
+                      error instanceof Error
+                        ? error.message
+                        : 'The rule was not removed.',
+                    ),
+                  )
+              }
+            >
+              ×
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

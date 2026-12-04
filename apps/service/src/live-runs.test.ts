@@ -216,49 +216,153 @@ describe('live runs', () => {
     expect(project.busyThreadIds).toEqual([]);
   });
 
-  it('denying the ask fails the task and interrupts the run', async () => {
+  async function waitForAsk(service: ProjectService, projectId: string) {
+    for (let i = 0; i < 20; i += 1) {
+      const asks = Object.values(
+        service.getProject(projectId as never).projection.asks,
+      ).filter((ask) => ask.state === 'open');
+      if (asks.length) return asks[0]!;
+      await tick();
+    }
+    throw new Error('No ask opened.');
+  }
+
+  const permissionOptions = (options: Parameters<FrameSource>[1]) => ({
+    signal: options.abortController.signal,
+    toolUseID: 't',
+    requestId: 'r',
+  });
+
+  it('saying no tells the agent what to do instead, and the task goes on', async () => {
     let permission: unknown;
     const frames: FrameSource = async function* (_input, options) {
       permission = await options.canUseTool(
         'Write',
         { file_path: 'x.ts' },
-        {
-          signal: options.abortController.signal,
-          toolUseID: 't',
-          requestId: 'r',
-        },
+        permissionOptions(options),
       );
-      yield text('this should be dropped');
+      yield text('Fine, leaving x.ts alone.');
+      yield success('Done without writing.');
     };
     const { root, service } = setup(frames);
     const ids = createProject(service, root);
     const started = startWork(service, ids, 'Write x');
     const taskId = started.receipt.createdIds.tasks![0]!;
-    for (
-      let i = 0;
-      i < 10 &&
-      Object.keys(service.getProject(ids.projectId as never).projection.asks)
-        .length === 0;
-      i += 1
-    ) {
-      await tick();
-    }
+    const ask = await waitForAsk(service, ids.projectId);
     let project = service.getProject(ids.projectId as never);
-    const ask = Object.values(project.projection.asks)[0]!;
     service.decideAsk(ids.projectId as never, ids.agentId as never, ask.id, {
+      commandId: commandId(),
+      expectedSequence: project.projection.agents[ids.agentId]!.lastSequence,
+      decision: 'denied',
+      note: 'Put it in y.ts instead.',
+      trust: 'once',
+    });
+    await service.whenIdle();
+    expect(permission).toEqual({
+      behavior: 'deny',
+      message: 'The user declined this and said: Put it in y.ts instead.',
+    });
+    project = service.getProject(ids.projectId as never);
+    expect(project.projection.tasks[taskId]!.state).not.toBe('failed');
+    const bodies = service
+      .listMessages(ids.projectId as never, ids.threadId, { limit: 30 })
+      .messages.map((m) => m.body);
+    expect(bodies).toContain('Fine, leaving x.ts alone.');
+    expect(bodies.some((b) => b.includes('was told: "Put it in y.ts'))).toBe(
+      true,
+    );
+  });
+
+  it('runs read-only commands without asking, and rules cover the rest', async () => {
+    const permissions: unknown[] = [];
+    const frames: FrameSource = async function* (_input, options) {
+      for (const command of [
+        'git status && cat README.md',
+        'npm test -- --run a',
+        'npm test',
+        'rm -rf dist',
+      ]) {
+        permissions.push(
+          await options.canUseTool(
+            'Bash',
+            { command },
+            permissionOptions(options),
+          ),
+        );
+      }
+      yield success('Done.');
+    };
+    const { root, service } = setup(frames);
+    const ids = createProject(service, root);
+    startWork(service, ids, 'Check things');
+    // git status && cat: no ask. npm test: asks; allow it from now on.
+    const first = await waitForAsk(service, ids.projectId);
+    expect(first.scope).toBe('npm test -- --run a');
+    let project = service.getProject(ids.projectId as never);
+    service.decideAsk(ids.projectId as never, ids.agentId as never, first.id, {
+      commandId: commandId(),
+      expectedSequence: project.projection.agents[ids.agentId]!.lastSequence,
+      decision: 'approved',
+      trust: 'command',
+    });
+    // The second npm test runs on the rule; rm -rf still asks.
+    const second = await waitForAsk(service, ids.projectId);
+    expect(second.scope).toBe('rm -rf dist');
+    project = service.getProject(ids.projectId as never);
+    expect(project.projection.project.commandRules).toEqual(['npm test']);
+    service.decideAsk(ids.projectId as never, ids.agentId as never, second.id, {
       commandId: commandId(),
       expectedSequence: project.projection.agents[ids.agentId]!.lastSequence,
       decision: 'denied',
       trust: 'once',
     });
     await service.whenIdle();
-    expect(permission).toMatchObject({ behavior: 'deny', interrupt: true });
+    expect(
+      permissions.map((p) => (p as { behavior: string }).behavior),
+    ).toEqual(['allow', 'allow', 'allow', 'deny']);
     project = service.getProject(ids.projectId as never);
-    expect(project.projection.tasks[taskId]!.state).toBe('failed');
-    const bodies = service
-      .listMessages(ids.projectId as never, ids.threadId, { limit: 20 })
-      .messages.map((m) => m.body);
-    expect(bodies).not.toContain('this should be dropped');
+    expect(Object.keys(project.projection.asks)).toHaveLength(2);
+
+    // Taking the rule back makes it ask again.
+    service.removeCommandRule(ids.projectId as never, {
+      commandId: commandId(),
+      expectedSequence: project.projection.lastSequence,
+      rule: 'npm test',
+    });
+    project = service.getProject(ids.projectId as never);
+    expect(project.projection.project.commandRules).toBeUndefined();
+  });
+
+  it('"accept edits from now on" switches the project to accept edits', async () => {
+    const permissions: unknown[] = [];
+    const frames: FrameSource = async function* (_input, options) {
+      for (const file of ['a.ts', 'b.ts']) {
+        permissions.push(
+          await options.canUseTool(
+            'Write',
+            { file_path: file },
+            permissionOptions(options),
+          ),
+        );
+      }
+      yield success('Done.');
+    };
+    const { root, service } = setup(frames);
+    const ids = createProject(service, root);
+    startWork(service, ids, 'Write two files');
+    const ask = await waitForAsk(service, ids.projectId);
+    let project = service.getProject(ids.projectId as never);
+    service.decideAsk(ids.projectId as never, ids.agentId as never, ask.id, {
+      commandId: commandId(),
+      expectedSequence: project.projection.agents[ids.agentId]!.lastSequence,
+      decision: 'approved',
+      trust: 'edits',
+    });
+    await service.whenIdle();
+    project = service.getProject(ids.projectId as never);
+    expect(project.projection.project.trust).toBe('commands');
+    expect(Object.keys(project.projection.asks)).toHaveLength(1);
+    expect(permissions).toEqual([{ behavior: 'allow' }, { behavior: 'allow' }]);
   });
 
   it('stop aborts the run and later frames are dropped', async () => {

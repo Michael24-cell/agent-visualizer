@@ -512,6 +512,9 @@ export type AgentStepIntent =
       reason: string;
       scope: string;
       consequences: string;
+      // For a shell command, the whole command (scope may be clipped).
+      // Decides whether it may run without asking.
+      command?: string;
     }
   | {
       kind: 'activity';

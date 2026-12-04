@@ -22,6 +22,8 @@ import {
   agentModel,
   modelForTier,
   projectTrust,
+  isAllowedCommand,
+  commandRuleFor,
   renderMessageContext,
   type AdapterProvenanceSchema,
   type Agent,
@@ -52,6 +54,7 @@ import {
   type TakeTaskCommand,
   type ReportTaskCommand,
   type SetTrustCommand,
+  type RemoveCommandRuleCommand,
   type PostMessageCommand,
   type ProjectEvent,
   type ProjectId,
@@ -108,6 +111,7 @@ import {
   buildTaskPrompt,
   runLiveTask,
   sdkFrameSource,
+  type AskAnswer,
   type AskIntent,
   type FrameSource,
   type LiveTask,
@@ -433,10 +437,7 @@ export class ProjectService {
   // waiting for their folder: task id → project.
   private readonly heldFolders = new Map<string, string>();
   private readonly waiting = new Map<string, ProjectId>();
-  private readonly askWaiters = new Map<
-    string,
-    (decision: 'approved' | 'denied') => void
-  >();
+  private readonly askWaiters = new Map<string, (answer: AskAnswer) => void>();
   // Threads with a reply in flight, and the promise that finishes it.
   private readonly pending = new Map<string, Promise<void>>();
   // Runs still finishing up (the after snapshot) once their task ended.
@@ -782,7 +783,13 @@ export class ProjectService {
       const ask = projection.asks[askId];
       if (!ask || ask.state === 'open') continue;
       this.askWaiters.delete(askId);
-      resolve(ask.state === 'approved' ? 'approved' : 'denied');
+      resolve(
+        ask.state === 'approved'
+          ? 'approved'
+          : ask.state === 'denied' && ask.note
+            ? { denied: ask.note }
+            : 'denied',
+      );
     }
     for (const [taskId, entry] of [...this.liveRuns.entries()]) {
       if (entry.projectId !== projectId) continue;
@@ -890,11 +897,19 @@ export class ProjectService {
       }
     };
 
-    const ask = (intent: AskIntent): Promise<'approved' | 'denied'> => {
+    const ask = (intent: AskIntent): Promise<AskAnswer> => {
       const current = this.requireProjection(projectId);
       const liveTask = current.tasks[task.id];
       if (liveTask?.state !== 'working') {
         return Promise.resolve('denied');
+      }
+      // Commands that only read, and commands the project has a rule
+      // for, run without asking; the check row records what ran.
+      if (
+        intent.command !== undefined &&
+        isAllowedCommand(intent.command, current.project.commandRules)
+      ) {
+        return Promise.resolve('approved');
       }
       // An earlier approval trusted the rest of this task: no card, the
       // tool's own check or output row records what ran. The project's
@@ -1404,6 +1419,33 @@ export class ProjectService {
       });
     }
     return batch.commit();
+  }
+
+  removeCommandRule(
+    projectId: ProjectId,
+    command: RemoveCommandRuleCommand,
+  ): CommandResponse {
+    return this.run(command.commandId, projectId, () => {
+      const projection = this.requireProjection(projectId);
+      this.assertSequence(
+        'Project',
+        projection.lastSequence,
+        command.expectedSequence,
+      );
+      const batch = new ProjectBatch(
+        this.store,
+        projectId,
+        command.commandId,
+        this.now(),
+        projection,
+      );
+      batch.emit(
+        'project.command_rule_removed',
+        { rule: command.rule },
+        { source: 'user' },
+      );
+      return batch.commit();
+    });
   }
 
   setTrust(projectId: ProjectId, command: SetTrustCommand): CommandResponse {
@@ -3486,6 +3528,36 @@ export class ProjectService {
         projection,
       );
       const meta = { agentId, taskId: task.id, source: 'user' as const };
+      const approved = command.decision === 'approved';
+      // "Don't ask again for this command": a project rule from now on.
+      if (approved && command.trust === 'command') {
+        const rule = ask.action === 'Run Bash' && commandRuleFor(ask.scope);
+        if (!rule) {
+          throw new ProjectCommandError(
+            'invalid_transition',
+            'This command cannot be made a rule. Approve it once instead.',
+          );
+        }
+        if (!(projection.project.commandRules ?? []).includes(rule)) {
+          batch.emit(
+            'project.command_rule_added',
+            { rule },
+            { source: 'user' },
+          );
+        }
+      }
+      // "Accept edits from now on": the project stops asking for edits.
+      if (
+        approved &&
+        command.trust === 'edits' &&
+        projectTrust(projection.project) !== 'commands'
+      ) {
+        batch.emit(
+          'project.trust_changed',
+          { trust: 'commands' },
+          { source: 'user' },
+        );
+      }
       batch.emit(
         'ask.decided',
         {
@@ -3493,9 +3565,7 @@ export class ProjectService {
           from: 'open',
           to: command.decision,
           ...(command.note ? { note: command.note } : {}),
-          ...(command.decision === 'approved' && command.trust === 'task'
-            ? { trust: 'task' }
-            : {}),
+          ...(approved && command.trust === 'task' ? { trust: 'task' } : {}),
         },
         meta,
       );
@@ -3520,6 +3590,28 @@ export class ProjectService {
             { taskId: task.id, askId: ask.id },
           );
         }
+      } else if (this.isLive && this.liveRuns.has(task.id)) {
+        // A live agent hears the denial, and the note if any, and carries
+        // on another way, as in Claude Code. Stop ends the task.
+        batch.emit(
+          'task.state_changed',
+          {
+            taskId: task.id,
+            from: 'needs_you',
+            to: 'working',
+            reason: `Denied: ${ask.action}.`,
+          },
+          meta,
+        );
+        batch.post(
+          thread,
+          systemAuthor,
+          command.note
+            ? `You said no to ${ask.scope}. ${agent.name} was told: "${command.note}"`
+            : `You said no to ${ask.scope}. ${agent.name} will try another way.`,
+          'chat',
+          { taskId: task.id, askId: ask.id },
+        );
       } else {
         batch.emit(
           'task.state_changed',

@@ -318,5 +318,8 @@ export function permissionAsk(
       : WRITE_TOOLS.has(toolName)
         ? 'Changes files in the attached folder.'
         : 'Uses the tool as requested.',
+    ...(CHECK_TOOLS.has(toolName) && stringOf(input.command)
+      ? { command: stringOf(input.command)! }
+      : {}),
   };
 }

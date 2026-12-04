@@ -1,7 +1,9 @@
-import type {
-  LiveTask,
-  LiveTaskInput,
-  LiveTaskSink,
+import {
+  declineMessage,
+  type AskAnswer,
+  type LiveTask,
+  type LiveTaskInput,
+  type LiveTaskSink,
 } from '@harness/runtime-claude';
 import type { AgentStepIntent } from '@harness/runtime-simulated';
 import { spawnAppServer, type ConnectCodex } from './connection.js';
@@ -57,6 +59,18 @@ export function runCodexTask(
     endTurn();
   }
 
+  const steer = (text: string): boolean => {
+    if (stopped || !threadId || !turnId || mapper?.isFinished) return false;
+    connection
+      .request('turn/steer', {
+        threadId,
+        expectedTurnId: turnId,
+        input: [{ type: 'text', text, text_elements: [] }],
+      })
+      .catch(() => undefined);
+    return true;
+  };
+
   connection.onNotification((method, params) => {
     if (!mapper) return;
     if (method === 'turn/started') {
@@ -70,18 +84,26 @@ export function runCodexTask(
   connection.onServerRequest(async (method, params) => {
     const body = (params ?? {}) as Record<string, unknown>;
     if (!mapper || stopped) return { decision: 'cancel' };
+    const answerWith = (answer: AskAnswer) => {
+      if (answer === 'approved') return { decision: 'accept' };
+      // Declined, Codex carries on without it and can try another way;
+      // what the person said instead is added to the turn.
+      if (typeof answer === 'object') steer(declineMessage(answer));
+      return { decision: 'decline' };
+    };
     if (method === 'item/commandExecution/requestApproval') {
-      const decision = await sink.ask(
-        mapper.commandAsk(body as { command?: string; reason?: string }),
+      return answerWith(
+        await sink.ask(
+          mapper.commandAsk(body as { command?: string; reason?: string }),
+        ),
       );
-      // Declined, Codex carries on without it and can try another way.
-      return { decision: decision === 'approved' ? 'accept' : 'decline' };
     }
     if (method === 'item/fileChange/requestApproval') {
-      const decision = await sink.ask(
-        mapper.fileChangeAsk(body as { itemId?: string; reason?: string }),
+      return answerWith(
+        await sink.ask(
+          mapper.fileChangeAsk(body as { itemId?: string; reason?: string }),
+        ),
       );
-      return { decision: decision === 'approved' ? 'accept' : 'decline' };
     }
     // Anything else (more permissions, questions, sign-in tokens) is not
     // something Harness grants on the person's behalf.
@@ -154,17 +176,7 @@ export function runCodexTask(
     done,
     stop,
     // A follow-up from the person, added to the turn in progress.
-    send(text: string) {
-      if (stopped || !threadId || !turnId || mapper?.isFinished) return false;
-      connection
-        .request('turn/steer', {
-          threadId,
-          expectedTurnId: turnId,
-          input: [{ type: 'text', text, text_elements: [] }],
-        })
-        .catch(() => undefined);
-      return true;
-    },
+    send: steer,
   };
 }
 

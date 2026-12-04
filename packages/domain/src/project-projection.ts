@@ -411,6 +411,36 @@ export function applyProjectEvent(
       break;
     }
 
+    case 'project.command_rule_added': {
+      const rules = next.project.commandRules ?? [];
+      if (rules.includes(event.payload.rule)) {
+        throw new ProjectionError(
+          'invalid_payload',
+          `"${event.payload.rule}" already runs without asking.`,
+        );
+      }
+      next.project = {
+        ...next.project,
+        commandRules: [...rules, event.payload.rule],
+      };
+      break;
+    }
+
+    case 'project.command_rule_removed': {
+      const rules = next.project.commandRules ?? [];
+      if (!rules.includes(event.payload.rule)) {
+        throw new ProjectionError(
+          'invalid_payload',
+          `There is no rule for "${event.payload.rule}".`,
+        );
+      }
+      const project = { ...next.project };
+      const left = rules.filter((rule) => rule !== event.payload.rule);
+      delete project.commandRules;
+      next.project = left.length ? { ...project, commandRules: left } : project;
+      break;
+    }
+
     case 'planner.usage_reported': {
       const { modelId, provider, inputTokens, outputTokens } = event.payload;
       const before = next.plannerUsage?.[modelId];

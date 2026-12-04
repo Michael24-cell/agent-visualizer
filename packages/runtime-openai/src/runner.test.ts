@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -201,7 +202,7 @@ describe('runOpenAiTask', () => {
     ]);
   });
 
-  it('a declined permission fails the task and stops', async () => {
+  it('a declined permission is told to the model, which carries on', async () => {
     const cwd = project();
     const { fetchFn, requests } = server([
       {
@@ -209,7 +210,7 @@ describe('runOpenAiTask', () => {
           { name: 'write_file', args: { path: 'x.txt', content: 'x' } },
         ],
       },
-      { content: 'never asked' },
+      { content: 'Left x.txt alone.' },
     ]);
     const seen = collect('denied');
     await runOpenAiTask(input(cwd), seen.sink, {
@@ -217,10 +218,11 @@ describe('runOpenAiTask', () => {
       model: 'm',
       fetch: fetchFn,
     }).done;
-    expect(seen.batches).toEqual([
-      [{ kind: 'fail', reason: 'You declined: Write.' }],
-    ]);
-    expect(requests).toHaveLength(1);
+    expect(requests).toHaveLength(2);
+    const told = requests[1]!.messages.find((m) => m.role === 'tool')!;
+    expect(told.content).toMatch(/declined/);
+    expect(existsSync(join(cwd, 'x.txt'))).toBe(false);
+    expect(seen.batches.at(-1)?.at(-1)).toMatchObject({ kind: 'finish' });
   });
 
   it('refuses paths outside the folder, reports errors to the model, and caps turns', async () => {

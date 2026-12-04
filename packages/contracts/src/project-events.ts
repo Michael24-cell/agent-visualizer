@@ -48,6 +48,7 @@ import {
   RepositoryRefSchema,
   ThreadSchema,
   TrustPolicySchema,
+  CommandRuleSchema,
 } from './project.js';
 
 // Who caused the event. Matches the product vocabulary rather than the
@@ -98,6 +99,14 @@ export const ProjectEventSchema = z.discriminatedUnion('type', [
   projectEvent(
     'project.trust_changed',
     z.strictObject({ trust: TrustPolicySchema }),
+  ),
+  projectEvent(
+    'project.command_rule_added',
+    z.strictObject({ rule: CommandRuleSchema }),
+  ),
+  projectEvent(
+    'project.command_rule_removed',
+    z.strictObject({ rule: CommandRuleSchema }),
   ),
   // null: no limit.
   projectEvent(

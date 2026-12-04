@@ -39,6 +39,7 @@ import {
   SetSpendLimitCommandSchema,
   TaskIdSchema,
   SetTrustCommandSchema,
+  RemoveCommandRuleCommandSchema,
   SetAgentModelCommandSchema,
 } from '@harness/contracts';
 import { METHOD_CATALOG } from '@harness/runtime-simulated';
@@ -750,6 +751,23 @@ export function registerProjectRoutes(
     if (!result.ok) return reply.code(result.status).send(result.body);
     return CommandResponseSchema.parse(result.value);
   });
+
+  // Takes back a "don't ask again" rule: the command asks again.
+  service.post(
+    '/api/projects/:projectId/command-rules/remove',
+    async (request, reply) => {
+      const params = ProjectParams.safeParse(request.params);
+      const command = RemoveCommandRuleCommandSchema.safeParse(request.body);
+      if (!params.success || !command.success) {
+        return reply.code(400).send(invalid('rule command'));
+      }
+      const result = handle(() =>
+        projects.removeCommandRule(params.data.projectId, command.data),
+      );
+      if (!result.ok) return reply.code(result.status).send(result.body);
+      return CommandResponseSchema.parse(result.value);
+    },
+  );
 
   service.post(
     '/api/projects/:projectId/agents/:agentId/name',

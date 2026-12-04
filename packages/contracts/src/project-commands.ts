@@ -27,6 +27,7 @@ import {
   ProjectSchema,
   SpendLimitUsdSchema,
   TrustPolicySchema,
+  CommandRuleSchema,
   UndoSkippedSchema,
   UndoneFileSchema,
 } from './project.js';
@@ -77,6 +78,12 @@ export const CreateAgentCommandSchema = z.strictObject({
 export const SetTrustCommandSchema = z.strictObject({
   ...CommandBaseShape,
   trust: TrustPolicySchema,
+});
+
+// Targets the project; expectedSequence is the project's lastSequence.
+export const RemoveCommandRuleCommandSchema = z.strictObject({
+  ...CommandBaseShape,
+  rule: CommandRuleSchema,
 });
 
 // Targets the project; expectedSequence is the project's lastSequence.
@@ -203,8 +210,10 @@ export const AskDecisionCommandSchema = z.strictObject({
   ...CommandBaseShape,
   decision: z.enum(['approved', 'denied']),
   note: z.string().trim().min(1).max(500).optional(),
-  // With 'task', an approval trusts the rest of this task.
-  trust: z.enum(['once', 'task']).default('once'),
+  // What an approval also covers. 'task': the rest of this task.
+  // 'command': this command from now on in this project (a rule).
+  // 'edits': file changes from now on (the project accepts edits).
+  trust: z.enum(['once', 'task', 'command', 'edits']).default('once'),
 });
 
 // Targets a proposal; expectedSequence is that proposal's lastSequence.
@@ -459,6 +468,9 @@ export type UndoResponse = z.infer<typeof UndoResponseSchema>;
 export type UndoPreview = z.infer<typeof UndoPreviewSchema>;
 export type TaskDetail = z.infer<typeof TaskDetailSchema>;
 export type SetTrustCommand = z.infer<typeof SetTrustCommandSchema>;
+export type RemoveCommandRuleCommand = z.infer<
+  typeof RemoveCommandRuleCommandSchema
+>;
 export type MethodResetCommand = z.infer<typeof MethodResetCommandSchema>;
 export type PlanSectionCommand = z.infer<typeof PlanSectionCommandSchema>;
 export type RuntimeInfo = z.infer<typeof RuntimeInfoSchema>;

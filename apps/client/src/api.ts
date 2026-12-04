@@ -366,13 +366,36 @@ export async function advanceAgent(
   );
 }
 
+export type AskTrust = 'once' | 'task' | 'command' | 'edits';
+
+// Takes back a "don't ask again" rule.
+export async function removeCommandRule(
+  projectId: string,
+  expectedSequence: number,
+  rule: string,
+): Promise<CommandResponse> {
+  return CommandResponseSchema.parse(
+    await (
+      await request(`/api/projects/${projectId}/command-rules/remove`, {
+        method: 'POST',
+        body: JSON.stringify({
+          commandId: crypto.randomUUID(),
+          expectedSequence,
+          rule,
+        }),
+      })
+    ).json(),
+  );
+}
+
 export async function decideAsk(
   projectId: string,
   agentId: string,
   askId: string,
   expectedSequence: number,
   decision: 'approved' | 'denied',
-  trust: 'once' | 'task' = 'once',
+  trust: AskTrust = 'once',
+  note?: string,
 ): Promise<CommandResponse> {
   return CommandResponseSchema.parse(
     await (
@@ -385,6 +408,7 @@ export async function decideAsk(
             expectedSequence,
             decision,
             trust,
+            ...(note ? { note } : {}),
           }),
         },
       )

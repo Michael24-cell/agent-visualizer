@@ -55,7 +55,17 @@ export interface LiveTaskSink {
   emit(intents: readonly AgentStepIntent[]): boolean;
   // The SDK wants to use a tool that needs permission. Resolves with the
   // user's decision; the run waits in the meantime.
-  ask(ask: AskIntent): Promise<'approved' | 'denied'>;
+  ask(ask: AskIntent): Promise<AskAnswer>;
+}
+
+// A denial can carry what the person wants done instead. Either way the
+// agent hears it and carries on, as in Claude Code.
+export type AskAnswer = 'approved' | 'denied' | { readonly denied: string };
+
+export function declineMessage(answer: AskAnswer): string {
+  return typeof answer === 'object'
+    ? `The user declined this and said: ${answer.denied}`
+    : 'The user declined this. Do not retry it; find another way, or finish and say what you needed.';
 }
 
 export interface LiveTask {
@@ -141,13 +151,11 @@ export function runLiveTask(
   const canUseTool: CanUseTool = async (toolName, toolInput) => {
     if (stopped)
       return { behavior: 'deny', message: 'Stopped.', interrupt: true };
-    const decision = await sink.ask(permissionAsk(toolName, toolInput));
-    if (decision === 'approved') return { behavior: 'allow' };
-    return {
-      behavior: 'deny',
-      message: 'The user declined this action.',
-      interrupt: true,
-    };
+    const answer = await sink.ask(permissionAsk(toolName, toolInput));
+    if (answer === 'approved') return { behavior: 'allow' };
+    if (stopped)
+      return { behavior: 'deny', message: 'Stopped.', interrupt: true };
+    return { behavior: 'deny', message: declineMessage(answer) };
   };
 
   const done = (async () => {

@@ -44,18 +44,25 @@ export const TRUST_POLICIES: Readonly<
   Record<z.infer<typeof TrustPolicySchema>, { label: string; note: string }>
 > = {
   ask: {
-    label: 'Ask every time',
-    note: 'Every command and file change waits for you.',
+    label: 'Ask before edits',
+    note: 'Reads and searches go ahead. File changes and commands wait for you, unless a rule allows the command.',
+  },
+  commands: {
+    label: 'Accept edits',
+    note: 'File changes go ahead. Commands still wait for you, unless a rule allows them.',
   },
   task: {
     label: 'Ask once per task',
     note: 'The first approval in a task covers the rest of it.',
   },
-  commands: {
-    label: 'Ask for commands only',
-    note: 'File changes go ahead; shell commands still wait for you.',
-  },
 };
+
+export const CommandRuleSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .regex(/^[^\n;&|<>`$]+$/);
 
 export const SPEND_LIMIT_MAX_USD = 1_000;
 export const SpendLimitUsdSchema = z
@@ -76,6 +83,9 @@ export const ProjectSchema = z.strictObject({
   // A task that reaches this much at list price is stopped. Absent: no
   // limit. Only priced models count; plan and local work has no price.
   spendLimit: z.strictObject({ perTaskUsd: SpendLimitUsdSchema }).optional(),
+  // Commands that run without asking, by prefix ("npm test" covers
+  // "npm test -- --run a"). Added from an ask with "don't ask again".
+  commandRules: z.array(CommandRuleSchema).max(200).optional(),
 });
 
 // ---------------------------------------------------------------------------

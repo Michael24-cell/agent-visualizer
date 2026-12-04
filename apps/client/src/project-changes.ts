@@ -1,4 +1,8 @@
-import { PLAN_SECTIONS, type ProjectEvent } from '@harness/contracts';
+import {
+  PLAN_SECTIONS,
+  TRUST_POLICIES,
+  type ProjectEvent,
+} from '@harness/contracts';
 
 // One ledger for the whole project: what changed, who changed it, and
 // what it changed from. Derived by walking the event log, so it agrees
@@ -238,7 +242,21 @@ export function buildChanges(events: readonly ProjectEvent[]): ChangeEntry[] {
         entries.push({
           ...base,
           kind: 'setting',
-          title: `Asks: ${event.payload.trust}`,
+          title: `Asks: ${TRUST_POLICIES[event.payload.trust].label}`,
+        });
+        break;
+      case 'project.command_rule_added':
+        entries.push({
+          ...base,
+          kind: 'setting',
+          title: `Runs without asking: ${event.payload.rule}`,
+        });
+        break;
+      case 'project.command_rule_removed':
+        entries.push({
+          ...base,
+          kind: 'setting',
+          title: `Asks again before: ${event.payload.rule}`,
         });
         break;
       case 'project.repository_attached':

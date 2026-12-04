@@ -239,6 +239,7 @@ export class CodexEventMapper {
       reason: params.reason?.trim() || 'Codex wants to run a command.',
       scope: clip(unwrapShell(params.command ?? '') || 'the shell', 400),
       consequences: 'Runs the command in the attached folder.',
+      ...(params.command ? { command: unwrapShell(params.command) } : {}),
     };
   }
 

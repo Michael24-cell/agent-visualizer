@@ -3,6 +3,7 @@ import type { AgentStepIntent } from '@harness/runtime-simulated';
 import { describe, expect, it } from 'vitest';
 import {
   runLiveTask,
+  type AskAnswer,
   type FrameSource,
   type LiveTaskInput,
   type LiveTaskSink,
@@ -106,16 +107,21 @@ describe('runLiveTask', () => {
     ]);
   });
 
-  it('denies with interrupt when the user declines', async () => {
+  it('denies without ending the run, passing on what the user said', async () => {
     const seen = collect();
-    seen.sink.ask = async () => 'denied';
-    let permission: unknown;
+    const answers: AskAnswer[] = ['denied', { denied: 'Use pnpm instead.' }];
+    seen.sink.ask = async () => answers.shift()!;
+    const permissions: unknown[] = [];
     const source: FrameSource = async function* (_input, options) {
-      permission = await options.canUseTool(
-        'Write',
-        { file_path: 'a.ts' },
-        permissionOptions,
-      );
+      for (const file of ['a.ts', 'b.ts']) {
+        permissions.push(
+          await options.canUseTool(
+            'Write',
+            { file_path: file },
+            permissionOptions,
+          ),
+        );
+      }
       yield {
         type: 'result',
         subtype: 'error_during_execution',
@@ -123,10 +129,12 @@ describe('runLiveTask', () => {
       } as unknown as SDKMessage;
     };
     await runLiveTask(input, seen.sink, source).done;
-    expect(permission).toMatchObject({ behavior: 'deny', interrupt: true });
-    expect(seen.batches).toEqual([
-      [{ kind: 'fail', reason: 'error during execution' }],
-    ]);
+    expect(permissions[0]).toMatchObject({ behavior: 'deny' });
+    expect(permissions[0]).not.toHaveProperty('interrupt');
+    expect(permissions[1]).toEqual({
+      behavior: 'deny',
+      message: 'The user declined this and said: Use pnpm instead.',
+    });
   });
 
   it('aborts when the sink refuses a batch and emits nothing more', async () => {
