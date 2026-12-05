@@ -8,6 +8,7 @@ import {
   renameProject,
 } from './api';
 import { FolderPicker } from './folder-picker';
+import { PlanList } from './plan-meters';
 import {
   nameFromRequest,
   recentFolders,
@@ -162,6 +163,7 @@ export function Home({
             ) : null}
           </>
         ) : null}
+        <PlanList />
       </aside>
       <main className="home-main">
         <header className="home-intro">

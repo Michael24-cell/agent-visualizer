@@ -209,4 +209,51 @@ describe('runtime settings', () => {
     });
     await service.close();
   });
+
+  it('shows how much of each signed-in plan is left, asking each once a minute', async () => {
+    let codexReads = 0;
+    let claudeReads = 0;
+    const service = createService(config(), {
+      claudePlan: async () => ({ signedIn: true, plan: 'pro' }),
+      codexPlan: async () => ({ signedIn: false }),
+      claudeLimits: async () => {
+        claudeReads += 1;
+        return {
+          engine: 'claude',
+          plan: 'pro',
+          windows: [{ kind: 'five_hour', usedPercent: 4 }],
+          limited: false,
+        };
+      },
+      codexLimits: async () => {
+        codexReads += 1;
+        return undefined;
+      },
+    });
+    const headers = {
+      origin: 'http://127.0.0.1:5173',
+      'x-harness-session': 'a'.repeat(64),
+    };
+    for (let i = 0; i < 2; i += 1) {
+      const response = await service.inject({
+        method: 'GET',
+        url: '/api/headroom',
+        headers,
+      });
+      expect(response.json().plans).toEqual([
+        {
+          engine: 'claude',
+          plan: 'pro',
+          windows: [{ kind: 'five_hour', usedPercent: 4 }],
+          limited: false,
+        },
+      ]);
+    }
+    // Codex is not signed in, so it is not asked at all.
+    expect({ claudeReads, codexReads }).toEqual({
+      claudeReads: 1,
+      codexReads: 0,
+    });
+    await service.close();
+  });
 });

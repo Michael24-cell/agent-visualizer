@@ -75,6 +75,8 @@ import {
   type TaskDetail,
   type UndoSkipped,
   type UndoneFile,
+  type Headroom,
+  type PlanHeadroom,
 } from '@harness/contracts';
 import {
   ProjectionError,
@@ -420,6 +422,39 @@ interface Drafted {
 
 export type TaskRunner = (input: LiveTaskInput, sink: LiveTaskSink) => LiveTask;
 
+// The plans Harness can move work between when one is used up. Both are
+// plans the person already pays for; a paid API key is never a fallback.
+const PLAN_ENGINES = ['claude', 'codex'] as const;
+type PlanEngine = (typeof PLAN_ENGINES)[number];
+
+function isPlanEngine(engine: AgentEngine | undefined): engine is PlanEngine {
+  return engine === 'claude' || engine === 'codex';
+}
+
+function planLabel(plan: PlanHeadroom): string {
+  const name = plan.engine === 'claude' ? 'Claude' : 'Codex';
+  return plan.plan
+    ? `${name} ${plan.plan.charAt(0).toUpperCase()}${plan.plan.slice(1)}`
+    : name;
+}
+
+// When a used-up plan comes back: every full window has to reset first.
+function backAt(plan: PlanHeadroom): string {
+  const resets = plan.windows
+    .filter((window) => window.usedPercent >= 100 && window.resetsAt)
+    .map((window) => new Date(window.resetsAt!))
+    .sort((a, b) => a.getTime() - b.getTime());
+  const at = resets.at(-1);
+  if (!at) return 'for now';
+  const time = at.toLocaleTimeString([], {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  return at.getTime() - Date.now() < 20 * 60 * 60 * 1000
+    ? `until ${time}`
+    : `until ${at.toLocaleDateString([], { weekday: 'short' })} ${time}`;
+}
+
 export class ProjectService {
   private readonly now: () => string;
   readonly folders: FolderOptions;
@@ -428,6 +463,10 @@ export class ProjectService {
   private runner: TaskRunner;
   private engines: AgentEngine[] = [];
   private runnerFor?: (engine: AgentEngine) => TaskRunner | undefined;
+  // The latest word from each plan on how much is left, and how to ask
+  // again (after a task fails, in case the plan just ran out).
+  private readonly planLimits = new Map<PlanEngine, PlanHeadroom>();
+  private recheckPlan?: (engine: PlanEngine) => Promise<Headroom>;
   private planner: ModelPlanner | undefined;
   private readonly snapshots: Snapshots | undefined;
   // Live runs by task id, and the permission waits they are paused on.
@@ -481,13 +520,121 @@ export class ProjectService {
     this.runnerFor = runnerFor;
   }
 
+  // What each plan last said about its limits. Plans not listed keep
+  // what was known.
+  noteHeadroom(headroom: Headroom): void {
+    for (const plan of headroom.plans) this.planLimits.set(plan.engine, plan);
+  }
+
+  watchPlans(recheck: (engine: PlanEngine) => Promise<Headroom>): void {
+    this.recheckPlan = recheck;
+  }
+
+  // The engine an agent runs on: its own when that can run here,
+  // otherwise the app's.
+  private engineOf(agent: Agent): AgentEngine | undefined {
+    if (agent.engine && this.runnerFor?.(agent.engine)) return agent.engine;
+    // A live runtime with no provider named is the Claude Agent SDK.
+    return this.runtime.provider ?? (this.isLive ? 'claude' : undefined);
+  }
+
   // The runner for this agent: its own engine when it has one that can
-  // run here, otherwise the app's.
-  private runnerOf(agent: Agent): { runner: TaskRunner; ownEngine: boolean } {
+  // run here, otherwise the app's. When that is a plan that is used up
+  // and the other plan is signed in with room left, the other one.
+  private runnerOf(agent: Agent): {
+    runner: TaskRunner;
+    ownEngine: boolean;
+    engine: AgentEngine | undefined;
+    movedFrom?: PlanHeadroom;
+  } {
+    const engine = this.engineOf(agent);
+    const limits = isPlanEngine(engine)
+      ? this.planLimits.get(engine)
+      : undefined;
+    if (limits?.limited) {
+      for (const other of PLAN_ENGINES) {
+        if (other === engine || !this.engines.includes(other)) continue;
+        if (this.planLimits.get(other)?.limited) continue;
+        const runner = this.runnerFor?.(other);
+        if (runner) {
+          return {
+            runner,
+            ownEngine: other !== this.runtime.provider,
+            engine: other,
+            movedFrom: limits,
+          };
+        }
+      }
+    }
     const own = agent.engine ? this.runnerFor?.(agent.engine) : undefined;
     return own
-      ? { runner: own, ownEngine: agent.engine !== this.runtime.provider }
-      : { runner: this.runner, ownEngine: false };
+      ? {
+          runner: own,
+          ownEngine: agent.engine !== this.runtime.provider,
+          engine,
+        }
+      : { runner: this.runner, ownEngine: false, engine };
+  }
+
+  private planName(engine: PlanEngine): string {
+    const plan = this.planLimits.get(engine);
+    return plan ? planLabel(plan) : engine === 'claude' ? 'Claude' : 'Codex';
+  }
+
+  // A note from Harness in the agent's conversation.
+  private noteToAgent(
+    projectId: ProjectId,
+    agentId: Agent['id'],
+    body: string,
+    taskId?: AgentTask['id'],
+  ): void {
+    try {
+      const current = this.requireProjection(projectId);
+      const threadId = current.agents[agentId]?.threadId;
+      const thread = threadId ? current.threads[threadId] : undefined;
+      if (!thread) return;
+      const batch = new ProjectBatch(
+        this.store,
+        projectId,
+        randomUUID(),
+        this.now(),
+        current,
+      );
+      batch.post(thread, systemAuthor, body, 'chat', taskId ? { taskId } : {});
+      batch.commit();
+    } catch {
+      // A note that cannot be written is not worth failing the run over.
+    }
+  }
+
+  // A task on a plan failed: ask the plan whether it ran out, and if so
+  // say where the next try will run.
+  private async afterPlanFailure(
+    projectId: ProjectId,
+    agentId: Agent['id'],
+    engine: PlanEngine,
+    taskId: AgentTask['id'],
+  ): Promise<void> {
+    if (!this.recheckPlan) return;
+    const headroom = await this.recheckPlan(engine).catch(() => undefined);
+    if (!headroom) return;
+    this.noteHeadroom(headroom);
+    const plan = this.planLimits.get(engine);
+    if (!plan?.limited) return;
+    const other = PLAN_ENGINES.find(
+      (candidate) =>
+        candidate !== engine &&
+        this.engines.includes(candidate) &&
+        !this.planLimits.get(candidate)?.limited,
+    );
+    this.noteToAgent(
+      projectId,
+      agentId,
+      other
+        ? `${planLabel(plan)} is used up ${backAt(plan)}. Start this again and it runs on ${this.planName(other)}; ${this.store.getProjection(projectId)?.agents[agentId]?.name ?? 'the agent'} goes back to ${planLabel(plan)} once it resets.`
+        : `${planLabel(plan)} is used up ${backAt(plan)}. Start this again after that, or sign in to another plan from the start screen.`,
+      taskId,
+    );
   }
 
   get isLive(): boolean {
@@ -1081,7 +1228,25 @@ export class ProjectService {
     const start = () => {
       // Caught up on the project as it is when the run actually starts.
       const context = catchUp(this.requireProjection(projectId), task);
-      const { runner, ownEngine } = this.runnerOf(agent);
+      const { runner, ownEngine, engine, movedFrom } = this.runnerOf(agent);
+      if (movedFrom && engine) {
+        this.noteToAgent(
+          projectId,
+          agent.id,
+          `${planLabel(movedFrom)} is used up ${backAt(movedFrom)}, so this task runs on ${this.planName(engine as PlanEngine)}. ${agent.name} goes back to ${planLabel(movedFrom)} once it resets.`,
+          task.id,
+        );
+      }
+      // A failure on a plan may mean the plan ran out: check, and say.
+      const planEmit = (intents: readonly AgentStepIntent[]): boolean => {
+        if (
+          isPlanEngine(engine) &&
+          intents.some((intent) => intent.kind === 'fail')
+        ) {
+          void this.afterPlanFailure(projectId, agent.id, engine, task.id);
+        }
+        return emit(intents);
+      };
       return runner(
         {
           cwd: repository.path,
@@ -1102,7 +1267,7 @@ export class ProjectService {
             ? { tools: snapshot.resolved.agentDefaults.tools }
             : {}),
         },
-        { emit, ask },
+        { emit: planEmit, ask },
       );
     };
     const run = this.snapshots

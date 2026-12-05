@@ -1,5 +1,11 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { readCodexAccount, runCodexTask } from '@harness/runtime-codex';
+import {
+  readCodexAccount,
+  readCodexLimits,
+  runCodexTask,
+} from '@harness/runtime-codex';
+import { readClaudeLimits } from '@harness/runtime-claude';
+import { headroomReader, type LimitsReader } from './headroom.js';
 import {
   cached,
   claudePlanReader,
@@ -25,6 +31,7 @@ import {
   ServiceHealthSchema,
   TaskIdSchema,
   WorkspaceResponseSchema,
+  HeadroomSchema,
   type FoundationRecord,
   type AgentEngine,
 } from '@harness/contracts';
@@ -210,6 +217,8 @@ export function createService(
   deps: {
     readonly claudePlan?: () => Promise<ClaudePlanStatus>;
     readonly codexPlan?: () => Promise<ClaudePlanStatus>;
+    readonly claudeLimits?: LimitsReader;
+    readonly codexLimits?: LimitsReader;
   } = {},
 ) {
   const claudePlan = deps.claudePlan ?? claudePlanReader();
@@ -260,6 +269,29 @@ export function createService(
     });
   };
   void refreshEngines();
+  // Claude's plan limits apply only when agents run on the plan, not a key.
+  const headroom = headroomReader({
+    claude: {
+      ready: async () => !claudeKeyPresent && (await claudePlan()).signedIn,
+      read: deps.claudeLimits ?? (() => readClaudeLimits()),
+    },
+    codex: {
+      ready: async () => (await codexPlan()).signedIn,
+      read: deps.codexLimits ?? (() => readCodexLimits()),
+    },
+  });
+  // What the plans say goes to the projects too, so a task whose plan is
+  // used up can run on the other one.
+  const readHeadroom = async () => {
+    const result = await headroom();
+    projects.noteHeadroom(result);
+    return result;
+  };
+  projects.watchPlans(async (engine) => {
+    const result = await headroom.recheck(engine);
+    projects.noteHeadroom(result);
+    return result;
+  });
   const engineTimer = setInterval(() => void refreshEngines(), 30_000);
   engineTimer.unref();
   service.addHook('onClose', async () => clearInterval(engineTimer));
@@ -537,6 +569,10 @@ export function createService(
   // model name is a one-line fix rather than a failed task.
   service.get('/api/runtime', async () =>
     RuntimeSettingsSchema.parse(await describeRuntime()),
+  );
+
+  service.get('/api/headroom', async () =>
+    HeadroomSchema.parse(await readHeadroom()),
   );
 
   service.post('/api/runtime', async (request, reply) => {

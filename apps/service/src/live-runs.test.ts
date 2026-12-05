@@ -428,6 +428,94 @@ describe('live runs', () => {
     expect(claudeTasks).toHaveLength(1);
   });
 
+  it('moves work to the other plan while one is used up, and says so', async () => {
+    let claudeRuns = 0;
+    const frames: FrameSource = async function* () {
+      claudeRuns += 1;
+      if (claudeRuns === 1) {
+        yield {
+          type: 'result',
+          subtype: 'error_during_execution',
+          is_error: true,
+        } as unknown as SDKMessage;
+        return;
+      }
+      yield success('Done on Claude.');
+    };
+    const { root, service } = setup(frames);
+    let codexRuns = 0;
+    service.setEngines(['claude', 'codex'], (engine) =>
+      engine === 'codex'
+        ? (_input, sink) => {
+            codexRuns += 1;
+            return {
+              done: Promise.resolve().then(() => {
+                sink.emit([{ kind: 'finish', reason: 'Done on Codex.' }]);
+              }),
+              stop() {},
+              send: () => false,
+            };
+          }
+        : undefined,
+    );
+    const usedUp = {
+      plans: [
+        {
+          engine: 'claude' as const,
+          plan: 'pro',
+          windows: [{ kind: 'five_hour' as const, usedPercent: 100 }],
+          limited: true,
+        },
+        {
+          engine: 'codex' as const,
+          plan: 'plus',
+          windows: [{ kind: 'five_hour' as const, usedPercent: 12 }],
+          limited: false,
+        },
+      ],
+      readAt: new Date().toISOString(),
+    };
+    const rechecked: string[] = [];
+    service.watchPlans(async (engine) => {
+      rechecked.push(engine);
+      return usedUp;
+    });
+    const ids = createProject(service, root);
+    const messages = () =>
+      service
+        .listMessages(ids.projectId as never, ids.threadId, { limit: 50 })
+        .messages.map((m) => m.body);
+
+    // The plan runs out mid-task: Harness asks the plan, and says what next.
+    startWork(service, ids, 'First task');
+    await service.whenIdle();
+    await tick();
+    await tick();
+    expect(rechecked).toEqual(['claude']);
+    expect(messages().join('\n')).toMatch(
+      /Claude Pro is used up for now\. Start this again and it runs on Codex Plus; .+ goes back to Claude Pro once it resets/,
+    );
+
+    // The next task runs on Codex, without changing the agent's choice.
+    startWork(service, ids, 'Second task');
+    await service.whenIdle();
+    expect({ claudeRuns, codexRuns }).toEqual({ claudeRuns: 1, codexRuns: 1 });
+    expect(messages().join('\n')).toMatch(
+      /so this task runs on Codex Plus\. .+ goes back to Claude Pro once it resets/,
+    );
+    const project = service.getProject(ids.projectId as never);
+    expect(project.projection.agents[ids.agentId]!.engine).toBeUndefined();
+
+    // Once Claude has room again, work goes back to it.
+    service.noteHeadroom({
+      plans: [{ ...usedUp.plans[0]!, windows: [], limited: false }],
+      readAt: new Date().toISOString(),
+    });
+    startWork(service, ids, 'Third task');
+    await service.whenIdle();
+    expect({ claudeRuns, codexRuns }).toEqual({ claudeRuns: 2, codexRuns: 1 });
+  });
+
   it('stop aborts the run and later frames are dropped', async () => {
     let release: () => void = () => {};
     let aborted = false;

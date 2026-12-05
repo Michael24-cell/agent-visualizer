@@ -2,7 +2,12 @@ import type { AgentStepIntent } from '@harness/runtime-simulated';
 import { describe, expect, it } from 'vitest';
 import type { CodexConnection } from './connection.js';
 import { unwrapShell } from './mapper.js';
-import { completeTextCodex, readCodexAccount, runCodexTask } from './runner.js';
+import {
+  completeTextCodex,
+  readCodexAccount,
+  readCodexLimits,
+  runCodexTask,
+} from './runner.js';
 
 // A stand-in for `codex app-server` that answers requests and plays back
 // the notifications a real run sent (recorded from Codex 0.163 on a
@@ -12,6 +17,7 @@ const CWD = '/work/notes';
 
 function fakeCodex(script: {
   account?: object;
+  limits?: object;
   onTurn: (fake: Fake) => Promise<void> | void;
 }) {
   const requests: { method: string; params: unknown }[] = [];
@@ -40,6 +46,8 @@ function fakeCodex(script: {
               requiresOpenaiAuth: true,
             }
           );
+        case 'account/rateLimits/read':
+          return script.limits ?? {};
         case 'thread/start':
           return { thread: { id: 'thread_1' }, model: 'gpt-6.1-sol' };
         case 'turn/start':
@@ -329,6 +337,71 @@ describe('Codex sign-in', () => {
         signedIn: false,
       });
     }
+  });
+});
+
+describe('Codex plan limits', () => {
+  it('reads the 5-hour and weekly windows without calling a model', async () => {
+    // Trimmed from a real Codex 0.163 answer on a Plus plan.
+    const { connection, requests } = fakeCodex({
+      limits: {
+        ordinaryUsageAllowed: true,
+        rateLimits: {
+          limitId: 'codex',
+          primary: {
+            usedPercent: 4,
+            windowDurationMins: 300,
+            resetsAt: 1796488672,
+          },
+          secondary: {
+            usedPercent: 7,
+            windowDurationMins: 10080,
+            resetsAt: 1797027692,
+          },
+          planType: 'plus',
+          rateLimitReachedType: null,
+        },
+        accountId: 'acct_secret',
+      },
+      onTurn() {},
+    });
+    expect(await readCodexLimits({ connect: () => connection })).toEqual({
+      engine: 'codex',
+      plan: 'plus',
+      windows: [
+        {
+          kind: 'five_hour',
+          usedPercent: 4,
+          resetsAt: new Date(1796488672 * 1000).toISOString(),
+        },
+        {
+          kind: 'weekly',
+          usedPercent: 7,
+          resetsAt: new Date(1797027692 * 1000).toISOString(),
+        },
+      ],
+      limited: false,
+    });
+    expect(requests.map((request) => request.method)).not.toContain(
+      'turn/start',
+    );
+  });
+
+  it('says when the plan has run out', async () => {
+    const { connection } = fakeCodex({
+      limits: {
+        ordinaryUsageAllowed: false,
+        rateLimits: {
+          primary: { usedPercent: 100, windowDurationMins: 300 },
+          rateLimitReachedType: 'rate_limit_reached',
+        },
+      },
+      onTurn() {},
+    });
+    expect(await readCodexLimits({ connect: () => connection })).toMatchObject({
+      windows: [{ kind: 'five_hour', usedPercent: 100 }],
+      limited: true,
+    });
   });
 });
 

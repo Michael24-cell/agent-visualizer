@@ -5,6 +5,11 @@ import {
   type LiveTaskInput,
   type LiveTaskSink,
 } from '@harness/runtime-claude';
+import {
+  headroomWindow,
+  type HeadroomWindow,
+  type PlanHeadroom,
+} from '@harness/contracts';
 import type { AgentStepIntent } from '@harness/runtime-simulated';
 import { spawnAppServer, type ConnectCodex } from './connection.js';
 import { CodexEventMapper } from './mapper.js';
@@ -275,6 +280,76 @@ export async function readCodexAccount(
       : { signedIn: true };
   } catch {
     return { signedIn: false };
+  } finally {
+    clearTimeout(timeout);
+    connection.close();
+  }
+}
+
+interface CodexWindow {
+  usedPercent?: unknown;
+  windowDurationMins?: unknown;
+  resetsAt?: unknown;
+}
+
+function codexWindow(window: CodexWindow | null | undefined) {
+  if (!window) return undefined;
+  const minutes = window.windowDurationMins;
+  const kind: HeadroomWindow['kind'] | undefined =
+    minutes === 300 ? 'five_hour' : minutes === 10_080 ? 'weekly' : undefined;
+  return kind
+    ? headroomWindow(kind, window.usedPercent, window.resetsAt)
+    : undefined;
+}
+
+// How much of the ChatGPT plan's Codex limits is used. Costs nothing: no
+// model is called. Undefined when Codex is not signed in to a plan or
+// did not answer.
+export async function readCodexLimits(
+  options: { readonly connect?: ConnectCodex; readonly cwd?: string } = {},
+): Promise<PlanHeadroom | undefined> {
+  const connection = (options.connect ?? spawnAppServer)(
+    options.cwd ?? process.cwd(),
+  );
+  const timeout = setTimeout(() => connection.close(), 8_000);
+  try {
+    await connection.request('initialize', {
+      clientInfo: CLIENT_INFO,
+      capabilities: null,
+    });
+    connection.notify('initialized', {});
+    const result = (await connection.request(
+      'account/rateLimits/read',
+      {},
+    )) as {
+      ordinaryUsageAllowed?: boolean | null;
+      rateLimits?: {
+        primary?: CodexWindow | null;
+        secondary?: CodexWindow | null;
+        planType?: unknown;
+        rateLimitReachedType?: unknown;
+      } | null;
+    };
+    const limits = result.rateLimits;
+    if (!limits) return undefined;
+    const windows = [codexWindow(limits.primary), codexWindow(limits.secondary)]
+      .filter((window) => window !== undefined)
+      .sort((a, b) =>
+        a.kind === 'five_hour' ? -1 : b.kind === 'five_hour' ? 1 : 0,
+      );
+    const plan = limits.planType;
+    return {
+      engine: 'codex',
+      ...(typeof plan === 'string' && /^[a-z_-]{1,20}$/i.test(plan)
+        ? { plan: plan.toLowerCase() }
+        : {}),
+      windows,
+      limited:
+        result.ordinaryUsageAllowed === false ||
+        (limits.rateLimitReachedType ?? null) !== null,
+    };
+  } catch {
+    return undefined;
   } finally {
     clearTimeout(timeout);
     connection.close();

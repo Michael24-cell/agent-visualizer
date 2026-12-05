@@ -5,6 +5,7 @@ import {
   useProjectSync,
 } from './project-sync';
 import { useState } from 'react';
+import { PlanChips } from './plan-meters';
 import type { ProjectListResponse, ProjectResponse } from '@harness/contracts';
 import {
   attachRepository,
@@ -311,6 +312,7 @@ export function Workspace({
           </button>
         </div>
         <div className="app-actions">
+          <PlanChips />
           {attention ? (
             <button
               type="button"

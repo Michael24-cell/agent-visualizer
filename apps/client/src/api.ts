@@ -1,6 +1,8 @@
 import {
   CommandResponseSchema,
   FolderListingSchema,
+  HeadroomSchema,
+  type Headroom,
   MessagesPageSchema,
   MethodDefinitionSchema,
   ProjectEventsPageSchema,
@@ -64,6 +66,11 @@ async function request(input: string, init?: RequestInit): Promise<Response> {
     );
   }
   return response;
+}
+
+// How much of each signed-in plan is left. Free to read.
+export async function readHeadroom(): Promise<Headroom> {
+  return HeadroomSchema.parse(await (await request('/api/headroom')).json());
 }
 
 // --- Projects, threads, agents (Increment 2.6) ------------------------------
