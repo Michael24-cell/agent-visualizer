@@ -37,6 +37,11 @@ The first start builds the app (about a minute) and opens it at
 `http://127.0.0.1:4317`. Choose where agents run and pick your project's
 folder.
 
+To give Harness its own window and Dock icon, install it from the browser:
+in Chrome or Edge, click the install icon at the right of the address bar;
+in Safari, choose **File → Add to Dock**. It opens straight to the app, and
+`npm start` still needs to be running.
+
 ## Choose where agents run
 
 The setup panel on the start screen offers:
@@ -52,6 +57,13 @@ The setup panel on the start screen offers:
 Changes apply at once and are saved to `.env.local` (git-ignored). Keys
 are written there and never shown back. See `.env.example` for every
 setting.
+
+Each agent can run somewhere different: pick Claude (Opus, Sonnet or
+Haiku), Codex, ChatGPT or the open model under its message box. The start
+screen and each project's header show how much of your Claude and Codex
+plans is left this 5 hours and this week, read the same way `/usage`
+reads it, at no cost. When one plan is used up, new tasks run on the
+other one until it resets, and the conversation says so.
 
 ## Use it from Claude Code, Codex or Cursor
 

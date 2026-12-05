@@ -53,6 +53,15 @@ function config(clientDirectory?: string): AppConfig {
 const HOST = { host: '127.0.0.1:4317' };
 
 describe('readClientFile', () => {
+  it('serves the install manifest as one, so the app can open in its own window', () => {
+    const directory = client();
+    writeFileSync(join(directory, 'manifest.webmanifest'), '{}');
+    expect(readClientFile(directory, '/manifest.webmanifest')).toMatchObject({
+      type: 'application/manifest+json; charset=utf-8',
+      isPage: false,
+    });
+  });
+
   it('serves files, falls back to the page, and never leaves the folder', () => {
     const directory = client();
     writeFileSync(join(directory, '..', 'secret.txt'), 'no');

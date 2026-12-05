@@ -58,11 +58,19 @@ through Harness's own agent loop, not Codex. Both change.
       computer (Claude with its three models, Codex, ChatGPT, the open
       model) and applies from the agent's next task. Picking the app's own
       choice drops the override.
-- [ ] **Switch when a plan runs out.** Offer, or do, a move to the other
-      plan when one hits its limit. Needs plan headroom first.
-- [ ] **Plan headroom.** Show how much of each plan's limit is left (Codex
-      reports it; Claude from its logs), not only dollars.
-- [ ] **One window.** An installable app, not a browser tab you hunt for.
+- [x] **Plan headroom.** The start screen lists each signed-in plan's
+      5-hour and weekly limits with reset times; a project's header shows
+      what is left of each ("Claude 89% · Codex 93%"). Read the way /usage
+      reads them (Codex `account/rateLimits/read`, Claude's usage call), so
+      checking runs no model. Each plan is asked at most once a minute.
+- [x] **Switch when a plan runs out.** When a task fails, Harness asks
+      that plan whether it ran out; if so it says when it comes back and
+      that the next try runs on the other plan. While one plan is used up,
+      new tasks run on the other signed-in plan (Claude ↔ Codex) with a
+      note, and go back once it resets. Never falls back to a paid key.
+- [x] **One window.** Harness installs from Chrome, Edge or Safari as its
+      own app (manifest and icons), opening in its own window with a Dock
+      icon. A desktop app that also starts the service is later.
 - [ ] **Chat first.** Opening a project lands you in a conversation that
       works like Claude Code; Plan, Review and Usage are side panels, not
       separate places. Fewer names on screen.
