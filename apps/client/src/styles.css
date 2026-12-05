@@ -6332,30 +6332,6 @@ button:disabled {
   outline: none;
 }
 
-/* Conversation or Map. */
-.view-switch {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--hairline);
-  border-radius: 999px;
-}
-.view-switch button {
-  height: 24px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.view-switch button[aria-pressed='true'] {
-  background: rgba(var(--silver-rgb), 0.12);
-  color: var(--text);
-}
-
 /* The map view: what is hanging, then the shape of the work. */
 .map-view {
   min-width: 0;
@@ -7840,5 +7816,96 @@ button.change-title:hover {
 @media (prefers-reduced-motion: reduce) {
   .plan-bar i {
     transition: none;
+  }
+}
+
+/* --- Conversation first ----------------------------------------------------
+   The conversation keeps the middle; Review and Map open beside it, wider
+   than the other panels because diffs and the map need the room. */
+.ws.has-detail.is-wide {
+  grid-template-columns: minmax(360px, 1fr) minmax(0, 1.25fr);
+}
+.ws.has-side.has-detail.is-wide {
+  grid-template-columns: 220px minmax(360px, 1fr) minmax(0, 1.25fr);
+}
+.detail[hidden] {
+  display: none;
+}
+.detail-review .review-slot,
+.detail-map .map-slot {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  overflow: auto;
+}
+.panel-button {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+.panel-button:hover {
+  color: var(--text);
+  border-color: var(--border);
+}
+.panel-button[aria-pressed='true'] {
+  border-color: rgba(var(--silver-rgb), 0.35);
+  background: rgba(var(--silver-rgb), 0.12);
+  color: var(--text);
+}
+.panel-button:focus-visible,
+.ws-more > summary:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.ws-more {
+  margin-top: 14px;
+  border-top: 1px solid var(--hairline);
+  padding-top: 6px;
+}
+.ws-more > summary {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 9px;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+}
+.ws-more > summary::-webkit-details-marker {
+  display: none;
+}
+.ws-more > summary::before {
+  content: '▸ ';
+  color: var(--text-muted);
+}
+.ws-more[open] > summary::before {
+  content: '▾ ';
+}
+.ws-more > summary small {
+  display: block;
+  margin: 2px 0 0 14px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.ws-more > summary:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.ws-more[open] > summary {
+  margin-bottom: 6px;
+}
+@media (max-width: 1040px) {
+  .ws.has-side.has-detail.is-wide {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+}
+@media (max-width: 820px) {
+  .ws.has-detail.is-wide,
+  .ws.has-side.has-detail.is-wide {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

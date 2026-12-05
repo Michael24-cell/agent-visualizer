@@ -87,23 +87,25 @@ and with Codex.
 ## Find your way around
 
 A project is a folder plus everything Harness knows about the work in it.
+Opening one lands you in a conversation, as in Claude Code. Everything else
+opens in a panel beside it, one at a time, so the conversation never goes
+away.
 
-- **Conversation.** One pane per agent, plus the **Planner**. Type to give
-  an agent work, `/chat` to talk without starting work, and `/stop` to stop
-  it. Each pane shows what the agent is doing, what its task has spent,
-  and whether it is waiting for its turn in the folder.
-- **Map.** The shape of the work: plan items, the tasks that took them, and
-  the files those tasks produced.
-- **Review.** Each finished task's changes and checks, with **Undo**.
-- **Overview.** What the project is, in a few lines. Agents read this
-  first.
-- **Plan.** The plan document. You and agents edit its sections.
-- **Playbook.** Optional. How agents should work here: hard rules,
-  preferences, skills, required checks and where they may write. Pinned per task, so a running task keeps the version it started
-  with.
-- **Files.** Documents and reports agents wrote, rendered and editable.
-- **Agents** and **History.** Who is on the project, and every event
-  recorded.
+- **Conversation.** One room per agent, plus the **Planner**, as tabs; two
+  can sit side by side. Type to give an agent work, `/chat` to talk without
+  starting work, and `/stop` to stop it. Each room shows what the agent is
+  doing, what its task has spent, and whether it is waiting for its turn
+  in the folder.
+- **Review** (top right). Each finished task's changes and checks, with
+  **Undo**.
+- **Overview, Plan, Map, Files** (sidebar). What the project is, the plan
+  document you and agents edit, the shape of the work (plan items, the
+  tasks that took them, the files they produced), and the documents agents
+  wrote.
+- **Settings and more** (sidebar, folded). How often agents ask, the
+  per-task spending limit, the **Playbook** (optional hard rules,
+  preferences, skills and checks, pinned per task), **Agents** and
+  **History**.
 
 ## How it keeps cost and speed in check
 

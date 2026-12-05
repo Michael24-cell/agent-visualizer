@@ -50,11 +50,17 @@ import { MapView } from './map-view';
 import { ReviewView } from './review-view';
 import { ProjectDetail, type DetailItem } from './project-panel';
 
-// The project screen: conversations side by side, a thin sidebar to open
-// them, and the project's Brief / Method / Plans / Agents / History as a
-// detail column on the right when you want it.
+// The project screen, conversation first: the conversation fills the
+// middle, as in Claude Code. Review, Plan, Map and the rest open one at a
+// time in a panel on the right, next to it, never instead of it.
 
-const MAX_PANES = 3;
+// Rooms shown side by side at most; the rest stay a tab away.
+const MAX_PANES = 2;
+
+// Panels that need more room than a column: Review's diffs, the Map.
+const WIDE_PANELS: readonly Panel[] = ['review', 'map'];
+
+type Panel = DetailItem | 'review' | 'map';
 
 function targetName(target: LiveTarget): string {
   return target.kind === 'agent' ? target.agent.name : 'Planner';
@@ -85,12 +91,16 @@ export function Workspace({
   const [sideOpen, setSideOpen] = useState(
     () => typeof window === 'undefined' || window.innerWidth > 960,
   );
-  const [detail, setDetail] = useState<DetailItem>();
+  const [detail, setDetail] = useState<Panel>();
   const [artifact, setArtifact] = useState<string>();
-  // The panes area shows the conversations, or the shape of the work.
-  const [view, setView] = useState<'chat' | 'map' | 'review'>('chat');
   // Review keeps its place while you go and ask about something.
   const [reviewOpened, setReviewOpened] = useState(false);
+  const openPanel = (panel: Panel | undefined) => {
+    if (panel === 'review') setReviewOpened(true);
+    setDetail(panel);
+  };
+  const togglePanel = (panel: Panel) =>
+    openPanel(detail === panel ? undefined : panel);
   // What each conversation's next message points at. Documents and
   // artifacts attach here; the pane shows the chips and sends them.
   const [contexts, setContexts] = useState<
@@ -237,22 +247,28 @@ export function Workspace({
     setOpen((current) => current.filter((item) => item !== id));
 
   const attention = project.summary.attention;
-  const sections: Array<{ id: DetailItem; label: string; note: string }> = [
+  // What the work is and where it stands: one click from the conversation.
+  const sections: Array<{ id: Panel; label: string; note: string }> = [
     { id: 'brief', label: 'Overview', note: briefNote(project) },
-    { id: 'method', label: 'Playbook', note: methodNote(project) },
     { id: 'plan', label: 'Plan', note: planNote(project) },
-    { id: 'agents', label: 'Agents', note: agentsNote(project) },
+    { id: 'map', label: 'Map', note: 'who does what, and what waits' },
     { id: 'artifacts', label: 'Files', note: artifactsNote(project) },
+  ];
+  // Everything else, a click further away.
+  const more: Array<{ id: Panel; label: string; note: string }> = [
+    { id: 'method', label: 'Playbook', note: methodNote(project) },
+    { id: 'agents', label: 'Agents', note: agentsNote(project) },
     {
       id: 'history',
       label: 'History',
       note: `${project.projection.lastSequence} recorded`,
     },
   ];
+  const wide = detail !== undefined && WIDE_PANELS.includes(detail);
 
   return (
     <div
-      className={`ws ${sideOpen ? 'has-side' : ''} ${detail ? 'has-detail' : ''}`}
+      className={`ws ${sideOpen ? 'has-side' : ''} ${detail ? 'has-detail' : ''} ${wide ? 'is-wide' : ''}`}
     >
       <a className="skip-link" href="#panes">
         Skip to conversation
@@ -273,46 +289,31 @@ export function Workspace({
           <span aria-hidden="true">☰</span>
         </button>
         <h1 className="app-title">{project.projection.project.name}</h1>
-        <span
-          className={`mode-badge mode-${project.runtime.mode}`}
-          title={runtimeNote(project.runtime)}
-        >
-          {runtimeLabel(project.runtime)}
-        </span>
+        {project.runtime.mode === 'live' ? null : (
+          <span
+            className={`mode-badge mode-${project.runtime.mode}`}
+            title={runtimeNote(project.runtime)}
+          >
+            {runtimeLabel(project.runtime)}
+          </span>
+        )}
         <span
           className={`pane-state work-${project.summary.status}`}
           title="What the project is doing right now"
         >
           {statusLabels[project.summary.status]}
         </span>
-        <div className="view-switch" role="group" aria-label="View">
+        <div className="app-actions">
+          <PlanChips />
           <button
             type="button"
-            aria-pressed={view === 'chat'}
-            onClick={() => setView('chat')}
-          >
-            Conversation
-          </button>
-          <button
-            type="button"
-            aria-pressed={view === 'map'}
-            onClick={() => setView('map')}
-          >
-            Map
-          </button>
-          <button
-            type="button"
-            aria-pressed={view === 'review'}
-            onClick={() => {
-              setReviewOpened(true);
-              setView('review');
-            }}
+            className="panel-button"
+            aria-pressed={detail === 'review'}
+            title="What changed, task by task, beside the conversation"
+            onClick={() => togglePanel('review')}
           >
             Review
           </button>
-        </div>
-        <div className="app-actions">
-          <PlanChips />
           {attention ? (
             <button
               type="button"
@@ -393,54 +394,6 @@ export function Workspace({
               onCancel={() => setPicking(false)}
             />
           ) : null}
-          <label className="ws-trust" title={TRUST_POLICIES[trust].note}>
-            <span>Asks</span>
-            <select
-              value={trust}
-              aria-label="How often agents ask before acting"
-              onChange={(event) => {
-                const next = TrustPolicySchema.parse(event.target.value);
-                void setTrust(
-                  project.projection.projectId,
-                  project.projection.lastSequence,
-                  next,
-                )
-                  .then((result) => {
-                    updateProject(result.project);
-                    onNotice(`${TRUST_POLICIES[next].label}.`);
-                  })
-                  .catch((error: unknown) =>
-                    onError(
-                      error instanceof Error
-                        ? error.message
-                        : 'The setting was not saved.',
-                    ),
-                  );
-              }}
-            >
-              {TrustPolicySchema.options.map((policy) => (
-                <option key={policy} value={policy}>
-                  {TRUST_POLICIES[policy].label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <CommandRules
-            project={project}
-            onSaved={(result, note) => {
-              updateProject(result);
-              onNotice(note);
-            }}
-            onError={onError}
-          />
-          <SpendControl
-            project={project}
-            onSaved={(result, note) => {
-              updateProject(result);
-              onNotice(note);
-            }}
-            onError={onError}
-          />
           <h2 className="ws-side-title">Conversations</h2>
           <ul className="ws-list">
             {targets.map((target) => {
@@ -480,9 +433,7 @@ export function Workspace({
                 <button
                   type="button"
                   aria-pressed={detail === section.id}
-                  onClick={() =>
-                    setDetail(detail === section.id ? undefined : section.id)
-                  }
+                  onClick={() => togglePanel(section.id)}
                 >
                   <span className="ws-list-name">{section.label}</span>
                   <small>{section.note}</small>
@@ -490,6 +441,79 @@ export function Workspace({
               </li>
             ))}
           </ul>
+          <details className="ws-more">
+            <summary>
+              Settings and more
+              <small>
+                {TRUST_POLICIES[trust].label}
+                {project.projection.project.spendLimit
+                  ? ` · ${formatUsd(project.projection.project.spendLimit.perTaskUsd)} per task`
+                  : ''}
+              </small>
+            </summary>
+            <label className="ws-trust" title={TRUST_POLICIES[trust].note}>
+              <span>Asks</span>
+              <select
+                value={trust}
+                aria-label="How often agents ask before acting"
+                onChange={(event) => {
+                  const next = TrustPolicySchema.parse(event.target.value);
+                  void setTrust(
+                    project.projection.projectId,
+                    project.projection.lastSequence,
+                    next,
+                  )
+                    .then((result) => {
+                      updateProject(result.project);
+                      onNotice(`${TRUST_POLICIES[next].label}.`);
+                    })
+                    .catch((error: unknown) =>
+                      onError(
+                        error instanceof Error
+                          ? error.message
+                          : 'The setting was not saved.',
+                      ),
+                    );
+                }}
+              >
+                {TrustPolicySchema.options.map((policy) => (
+                  <option key={policy} value={policy}>
+                    {TRUST_POLICIES[policy].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <CommandRules
+              project={project}
+              onSaved={(result, note) => {
+                updateProject(result);
+                onNotice(note);
+              }}
+              onError={onError}
+            />
+            <SpendControl
+              project={project}
+              onSaved={(result, note) => {
+                updateProject(result);
+                onNotice(note);
+              }}
+              onError={onError}
+            />
+            <ul className="ws-list">
+              {more.map((section) => (
+                <li key={section.id}>
+                  <button
+                    type="button"
+                    aria-pressed={detail === section.id}
+                    onClick={() => togglePanel(section.id)}
+                  >
+                    <span className="ws-list-name">{section.label}</span>
+                    <small>{section.note}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
           {projects.length > 1 ? (
             <p className="ws-side-foot">
               {projects.length} projects ·{' '}
@@ -532,72 +556,89 @@ export function Workspace({
         </div>
       ) : null}
 
-      <main
-        className="panes"
-        id="panes"
-        data-count={view === 'chat' ? openTargets.length : 1}
-      >
-        {reviewOpened ? (
-          <div className="review-slot" hidden={view !== 'review'}>
+      <main className="panes" id="panes" data-count={openTargets.length}>
+        {openTargets.map((target, index) => (
+          <div
+            key={liveTargetId(target)}
+            className={`pane-slot ${index === activeIndex ? 'is-active' : ''}`}
+          >
+            <LivePane
+              project={project}
+              target={target}
+              canClose={openTargets.length > 1}
+              onProject={updateProject}
+              onClose={() => close(liveTargetId(target))}
+              onOpenArtifact={openArtifact}
+              onAddToPlan={addToPlan}
+              onNeedFolder={() => {
+                setSideOpen(true);
+                setPicking(true);
+              }}
+              context={contexts[liveTargetId(target)] ?? []}
+              onContext={(next) =>
+                setContexts((current) => ({
+                  ...current,
+                  [liveTargetId(target)]: next,
+                }))
+              }
+            />
+          </div>
+        ))}
+      </main>
+
+      {reviewOpened ? (
+        <aside
+          className="detail detail-review"
+          aria-label="Review"
+          hidden={detail !== 'review'}
+        >
+          <header className="detail-header">
+            <strong>Review</strong>
+            <button
+              type="button"
+              className="pane-close"
+              aria-label="Close Review"
+              onClick={() => openPanel(undefined)}
+            >
+              ×
+            </button>
+          </header>
+          <div className="review-slot">
             <ReviewView
               project={project}
-              onAsk={(item, targetId) => {
-                attachContext(item, targetId);
-                setView('chat');
-              }}
-              onOpenAgent={(agentId) => {
-                show(agentId);
-                setView('chat');
-              }}
+              onAsk={(item, targetId) => attachContext(item, targetId)}
+              onOpenAgent={(agentId) => show(agentId)}
               onOpenArtifact={(path) => openArtifact(path)}
               onProject={updateProject}
             />
           </div>
-        ) : null}
-        {view === 'map' ? (
-          <MapView
-            project={project}
-            onOpenAgent={(agentId) => {
-              show(agentId);
-              setView('chat');
-            }}
-            onOpenArtifact={(path) => openArtifact(path)}
-            onOpenSection={() => setDetail('plan')}
-            onAsk={attachContext}
-          />
-        ) : null}
-        {view === 'chat'
-          ? openTargets.map((target, index) => (
-              <div
-                key={liveTargetId(target)}
-                className={`pane-slot ${index === activeIndex ? 'is-active' : ''}`}
-              >
-                <LivePane
-                  project={project}
-                  target={target}
-                  canClose={openTargets.length > 1}
-                  onProject={updateProject}
-                  onClose={() => close(liveTargetId(target))}
-                  onOpenArtifact={openArtifact}
-                  onAddToPlan={addToPlan}
-                  onNeedFolder={() => {
-                    setSideOpen(true);
-                    setPicking(true);
-                  }}
-                  context={contexts[liveTargetId(target)] ?? []}
-                  onContext={(next) =>
-                    setContexts((current) => ({
-                      ...current,
-                      [liveTargetId(target)]: next,
-                    }))
-                  }
-                />
-              </div>
-            ))
-          : null}
-      </main>
-
-      {detail ? (
+        </aside>
+      ) : null}
+      {detail === 'map' ? (
+        <aside className="detail detail-map" aria-label="Map">
+          <header className="detail-header">
+            <strong>Map</strong>
+            <button
+              type="button"
+              className="pane-close"
+              aria-label="Close Map"
+              onClick={() => openPanel(undefined)}
+            >
+              ×
+            </button>
+          </header>
+          <div className="map-slot">
+            <MapView
+              project={project}
+              onOpenAgent={(agentId) => show(agentId)}
+              onOpenArtifact={(path) => openArtifact(path)}
+              onOpenSection={() => openPanel('plan')}
+              onAsk={attachContext}
+            />
+          </div>
+        </aside>
+      ) : null}
+      {detail && detail !== 'review' && detail !== 'map' ? (
         <ProjectDetail
           item={detail}
           artifact={artifact}
@@ -608,12 +649,9 @@ export function Workspace({
           onError={onError}
           onAsk={attachContext}
           onOpenArtifact={openArtifact}
-          onOpenAgent={(agentId) => {
-            show(agentId);
-            setView('chat');
-          }}
-          onOpenSection={(item) => setDetail(item)}
-          onClose={() => setDetail(undefined)}
+          onOpenAgent={(agentId) => show(agentId)}
+          onOpenSection={(item) => openPanel(item)}
+          onClose={() => openPanel(undefined)}
         />
       ) : null}
     </div>

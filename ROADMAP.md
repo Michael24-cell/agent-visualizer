@@ -71,9 +71,11 @@ through Harness's own agent loop, not Codex. Both change.
 - [x] **One window.** Harness installs from Chrome, Edge or Safari as its
       own app (manifest and icons), opening in its own window with a Dock
       icon. A desktop app that also starts the service is later.
-- [ ] **Chat first.** Opening a project lands you in a conversation that
-      works like Claude Code; Plan, Review and Usage are side panels, not
-      separate places. Fewer names on screen.
+- [x] **Chat first.** Opening a project lands you in its conversation;
+      Review, Plan, Map and the rest open one at a time in a panel beside
+      it instead of replacing it. Rooms are tabs, two side by side at most.
+      Settings, Playbook, Agents and History are folded into one sidebar
+      group. Next: the Map is cramped in the panel and scrolls sideways.
 
 ## 1. Make what is built correct
 
