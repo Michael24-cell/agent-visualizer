@@ -6332,12 +6332,15 @@ button:disabled {
   outline: none;
 }
 
-/* The map view: what is hanging, then the shape of the work. */
+/* The map view: what is hanging, then the shape of the work. It sizes
+   itself by its own width, not the window's, since it lives in a panel
+   beside the conversation. */
 .map-view {
   min-width: 0;
   min-height: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
+  container: map / inline-size;
 }
 
 /* The map: ideas, the tasks that took them, the files they produced. */
@@ -6505,7 +6508,31 @@ button:disabled {
   font-size: 12px;
   font-weight: 500;
 }
-@media (max-width: 900px) {
+/* Three columns while each can still hold a title; tighter spacing and
+   two-line titles in a panel; one column, without connectors, below that. */
+@container map (max-width: 780px) {
+  .map {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    padding: 16px 16px 32px;
+  }
+  .map-node {
+    padding: 8px 10px;
+  }
+  .map-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .map-node header {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+}
+@container map (max-width: 520px) {
   .map {
     grid-template-columns: minmax(0, 1fr);
   }
