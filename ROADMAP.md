@@ -54,8 +54,12 @@ through Harness's own agent loop, not Codex. Both change.
       in the sidebar); an edit ask offers "accept edits from now on". Saying
       no takes a note, and the agent hears it and carries on instead of the
       task failing. Same on Claude, Codex and open models.
-- [ ] **Pick per agent.** Each pane chooses Claude, Codex or an open model,
-      and can switch when one plan hits its limit.
+- [x] **Pick per agent.** Each pane's picker lists what is ready on this
+      computer (Claude with its three models, Codex, ChatGPT, the open
+      model) and applies from the agent's next task. Picking the app's own
+      choice drops the override.
+- [ ] **Switch when a plan runs out.** Offer, or do, a move to the other
+      plan when one hits its limit. Needs plan headroom first.
 - [ ] **Plan headroom.** Show how much of each plan's limit is left (Codex
       reports it; Claude from its logs), not only dollars.
 - [ ] **One window.** An installable app, not a browser tab you hunt for.

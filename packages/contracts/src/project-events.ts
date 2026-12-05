@@ -23,6 +23,7 @@ import {
   UndoneFileSchema,
   AdapterProvenanceSchema,
   AgentModelSchema,
+  AgentEngineSchema,
   AgentSchema,
   AgentTaskSchema,
   AgentTaskStateSchema,
@@ -198,10 +199,18 @@ export const ProjectEventSchema = z.discriminatedUnion('type', [
         // runtime in use understands. At least one is given.
         model: AgentModelSchema.optional(),
         endpointModel: z.string().min(1).max(120).optional(),
+        // null: back to wherever the app runs agents.
+        engine: AgentEngineSchema.nullable().optional(),
       })
-      .refine((payload) => payload.model || payload.endpointModel, {
-        message: 'A model change names a model.',
-      }),
+      .refine(
+        (payload) =>
+          payload.model ||
+          payload.endpointModel ||
+          payload.engine !== undefined,
+        {
+          message: 'A model change names a model.',
+        },
+      ),
   ),
 
   projectEvent('plan.recorded', z.strictObject({ plan: PlanSchema })),

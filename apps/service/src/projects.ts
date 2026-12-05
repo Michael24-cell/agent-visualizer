@@ -22,6 +22,8 @@ import {
   agentModel,
   modelForTier,
   projectTrust,
+  AGENT_ENGINES,
+  type AgentEngine,
   isAllowedCommand,
   commandRuleFor,
   renderMessageContext,
@@ -424,6 +426,8 @@ export class ProjectService {
   private readonly replies: NonNullable<ProjectServiceOptions['replies']>;
   private runtime: RuntimeInfo;
   private runner: TaskRunner;
+  private engines: AgentEngine[] = [];
+  private runnerFor?: (engine: AgentEngine) => TaskRunner | undefined;
   private planner: ModelPlanner | undefined;
   private readonly snapshots: Snapshots | undefined;
   // Live runs by task id, and the permission waits they are paused on.
@@ -459,6 +463,31 @@ export class ProjectService {
       options.runner ?? ((input, sink) => runLiveTask(input, sink, frames));
     this.planner = options.planner;
     this.snapshots = options.snapshots;
+  }
+
+  private runtimeInfo(): RuntimeInfo {
+    return this.isLive && this.engines.length
+      ? { ...this.runtime, engines: [...this.engines] }
+      : this.runtime;
+  }
+
+  // Where agents may be switched to run, and how to run there. The app
+  // refreshes this as plans sign in and out on this computer.
+  setEngines(
+    engines: readonly AgentEngine[],
+    runnerFor: (engine: AgentEngine) => TaskRunner | undefined,
+  ): void {
+    this.engines = [...engines];
+    this.runnerFor = runnerFor;
+  }
+
+  // The runner for this agent: its own engine when it has one that can
+  // run here, otherwise the app's.
+  private runnerOf(agent: Agent): { runner: TaskRunner; ownEngine: boolean } {
+    const own = agent.engine ? this.runnerFor?.(agent.engine) : undefined;
+    return own
+      ? { runner: own, ownEngine: agent.engine !== this.runtime.provider }
+      : { runner: this.runner, ownEngine: false };
   }
 
   get isLive(): boolean {
@@ -695,7 +724,7 @@ export class ProjectService {
         projection.projectId,
       ) as ProjectResponse['busyThreadIds'],
       waitingTasks: this.waitingTasks(projection),
-      runtime: this.runtime,
+      runtime: this.runtimeInfo(),
     };
   }
 
@@ -709,7 +738,7 @@ export class ProjectService {
         project: projection.project,
         summary: summarizeProject(projection),
       })),
-      runtime: this.runtime,
+      runtime: this.runtimeInfo(),
     };
   }
 
@@ -1052,7 +1081,8 @@ export class ProjectService {
     const start = () => {
       // Caught up on the project as it is when the run actually starts.
       const context = catchUp(this.requireProjection(projectId), task);
-      return this.runner(
+      const { runner, ownEngine } = this.runnerOf(agent);
+      return runner(
         {
           cwd: repository.path,
           model: agentModel(agent),
@@ -1064,7 +1094,8 @@ export class ProjectService {
           }),
           prompt: buildTaskPrompt(task, context),
           documents,
-          ...(agent.endpointModel
+          // An endpoint model belongs to the app's endpoint, not another.
+          ...(agent.endpointModel && !ownEngine
             ? { endpointModel: agent.endpointModel }
             : {}),
           ...(snapshot?.resolved.agentDefaults?.tools
@@ -1754,6 +1785,12 @@ export class ProjectService {
         agent.lastSequence,
         command.expectedSequence,
       );
+      if (command.engine && !this.engines.includes(command.engine)) {
+        throw new ProjectCommandError(
+          'invalid_command',
+          `${AGENT_ENGINES[command.engine].label} is not ready on this computer. Set it up from the start screen first.`,
+        );
+      }
       const batch = new ProjectBatch(
         this.store,
         projectId,
@@ -1765,6 +1802,7 @@ export class ProjectService {
         'agent.model_changed',
         {
           agentId,
+          ...(command.engine !== undefined ? { engine: command.engine } : {}),
           ...(command.model ? { model: command.model } : {}),
           ...(command.endpointModel
             ? { endpointModel: command.endpointModel }

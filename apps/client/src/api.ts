@@ -7,6 +7,7 @@ import {
   ProjectListResponseSchema,
   ProjectResponseSchema,
   type AgentModel,
+  type AgentEngine,
   type BriefFieldId,
   type MessageContext,
   type PlanSectionId,
@@ -332,7 +333,11 @@ export async function setAgentModel(
   projectId: string,
   agentId: string,
   expectedSequence: number,
-  choice: { model?: AgentModel; endpointModel?: string },
+  choice: {
+    model?: AgentModel;
+    endpointModel?: string;
+    engine?: AgentEngine | null;
+  },
 ): Promise<CommandResponse> {
   return CommandResponseSchema.parse(
     await (

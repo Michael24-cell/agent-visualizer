@@ -15,6 +15,7 @@ import {
 import {
   ActivitySchema,
   AgentModelSchema,
+  AgentEngineSchema,
   BriefFieldIdSchema,
   CheckSchema,
   MESSAGE_CONTEXT_MAX,
@@ -178,10 +179,15 @@ export const SetAgentModelCommandSchema = z
     ...CommandBaseShape,
     model: AgentModelSchema.optional(),
     endpointModel: z.string().trim().min(1).max(120).optional(),
+    engine: AgentEngineSchema.nullable().optional(),
   })
-  .refine((command) => command.model || command.endpointModel, {
-    message: 'A model change names a model.',
-  });
+  .refine(
+    (command) =>
+      command.model || command.endpointModel || command.engine !== undefined,
+    {
+      message: 'A model change names a model.',
+    },
+  );
 
 // Which runtime produces coordinator and agent replies. Runtime state,
 // reported so the client can say so honestly.
@@ -192,6 +198,8 @@ export const RuntimeInfoSchema = z.strictObject({
   provider: z.enum(['claude', 'openai', 'chatgpt', 'codex']).optional(),
   // The model name for openai runtimes, where every agent shares one.
   model: z.string().min(1).optional(),
+  // Where an agent may be switched to run, on this computer now.
+  engines: z.array(AgentEngineSchema).optional(),
 });
 
 // Targets a thread; expectedSequence is that thread's lastSequence.

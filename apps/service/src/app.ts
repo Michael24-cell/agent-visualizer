@@ -26,6 +26,7 @@ import {
   TaskIdSchema,
   WorkspaceResponseSchema,
   type FoundationRecord,
+  type AgentEngine,
 } from '@harness/contracts';
 import { RunProjectionSchema, executeRuntimeRun } from '@harness/domain';
 import {
@@ -234,6 +235,34 @@ export function createService(
   let currentRuntime: RuntimeConfig = config.runtime;
   const claudeKeyPresent = config.claudeKeyPresent;
   let local = { ...config.local };
+  // Where an agent may be switched to run: each plan or model that is
+  // ready on this computer now. Rechecked when settings are read or
+  // changed, and every half minute (the readers are cached).
+  const engineConfig = (engine: AgentEngine): RuntimeConfig | undefined => {
+    if (engine === 'claude') return { kind: 'claude' };
+    if (engine === 'codex') return { kind: 'codex' };
+    if (engine === 'chatgpt') return { kind: 'chatgpt', model: chatgptModel };
+    return { kind: 'openai', ...local };
+  };
+  const refreshEngines = async () => {
+    const [claude, codex] = await Promise.all([
+      claudePlan().catch(() => ({ signedIn: false })),
+      codexPlan().catch(() => ({ signedIn: false })),
+    ]);
+    const ready: AgentEngine[] = [];
+    if (claudeKeyPresent || claude.signedIn) ready.push('claude');
+    if (codex.signedIn) ready.push('codex');
+    if (chatgpt.signedIn) ready.push('chatgpt');
+    if (local.apiKey || currentRuntime.kind === 'openai') ready.push('openai');
+    projects.setEngines(ready, (engine) => {
+      const runtime = engineConfig(engine);
+      return runtime ? runtimeChoice(runtime, chatgpt).runner : undefined;
+    });
+  };
+  void refreshEngines();
+  const engineTimer = setInterval(() => void refreshEngines(), 30_000);
+  engineTimer.unref();
+  service.addHook('onClose', async () => clearInterval(engineTimer));
   if (config.demoProject) projects.ensureDemoProject();
   projects.recoverInterruptedRuns();
   const foundationRecord: FoundationRecord = {
@@ -590,6 +619,7 @@ export function createService(
   });
 
   async function describeRuntime() {
+    await refreshEngines();
     return {
       kind: currentRuntime.kind,
       baseUrl: local.baseUrl,

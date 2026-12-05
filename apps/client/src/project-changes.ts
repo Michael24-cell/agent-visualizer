@@ -1,4 +1,5 @@
 import {
+  AGENT_ENGINES,
   PLAN_SECTIONS,
   TRUST_POLICIES,
   type ProjectEvent,
@@ -234,7 +235,16 @@ export function buildChanges(events: readonly ProjectEvent[]): ChangeEntry[] {
         entries.push({
           ...base,
           kind: 'setting',
-          title: `${agentNames.get(event.payload.agentId) ?? 'An agent'} runs on ${event.payload.endpointModel ?? event.payload.model}`,
+          title: `${agentNames.get(event.payload.agentId) ?? 'An agent'} runs on ${[
+            event.payload.engine === null
+              ? 'the app’s choice'
+              : event.payload.engine
+                ? AGENT_ENGINES[event.payload.engine].label
+                : undefined,
+            event.payload.endpointModel ?? event.payload.model,
+          ]
+            .filter(Boolean)
+            .join(' · ')}`,
           target: { kind: 'agent', agentId: event.payload.agentId },
         });
         break;

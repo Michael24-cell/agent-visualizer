@@ -365,6 +365,69 @@ describe('live runs', () => {
     expect(permissions).toEqual([{ behavior: 'allow' }, { behavior: 'allow' }]);
   });
 
+  it('runs an agent on its own engine, and back on the app’s', async () => {
+    const claudeTasks: string[] = [];
+    const frames: FrameSource = async function* (input) {
+      claudeTasks.push(input.prompt);
+      yield success('Done on Claude.');
+    };
+    const { root, service } = setup(frames);
+    const codexInputs: { model: string; endpointModel?: string }[] = [];
+    service.setEngines(['claude', 'codex'], (engine) =>
+      engine === 'codex'
+        ? (input, sink) => {
+            codexInputs.push({
+              model: input.model,
+              ...(input.endpointModel
+                ? { endpointModel: input.endpointModel }
+                : {}),
+            });
+            return {
+              done: Promise.resolve().then(() => {
+                sink.emit([{ kind: 'finish', reason: 'Done on Codex.' }]);
+              }),
+              stop() {},
+              send: () => false,
+            };
+          }
+        : undefined,
+    );
+    const ids = createProject(service, root);
+    const choose = (choice: { engine?: 'codex' | 'chatgpt' | null }) => {
+      const project = service.getProject(ids.projectId as never);
+      return service.setAgentModel(
+        ids.projectId as never,
+        ids.agentId as never,
+        {
+          commandId: commandId(),
+          expectedSequence:
+            project.projection.agents[ids.agentId]!.lastSequence,
+          ...choice,
+        },
+      );
+    };
+    expect(() => choose({ engine: 'chatgpt' })).toThrow(
+      /ChatGPT is not ready on this computer/,
+    );
+    choose({ engine: 'codex' });
+    let project = service.getProject(ids.projectId as never);
+    expect(project.projection.agents[ids.agentId]!.engine).toBe('codex');
+    expect(project.runtime.engines).toEqual(['claude', 'codex']);
+
+    startWork(service, ids, 'First task');
+    await service.whenIdle();
+    expect(codexInputs).toHaveLength(1);
+    expect(claudeTasks).toHaveLength(0);
+
+    choose({ engine: null });
+    project = service.getProject(ids.projectId as never);
+    expect(project.projection.agents[ids.agentId]!.engine).toBeUndefined();
+    startWork(service, ids, 'Second task');
+    await service.whenIdle();
+    expect(codexInputs).toHaveLength(1);
+    expect(claudeTasks).toHaveLength(1);
+  });
+
   it('stop aborts the run and later frames are dropped', async () => {
     let release: () => void = () => {};
     let aborted = false;

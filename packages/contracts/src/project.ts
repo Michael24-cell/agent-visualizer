@@ -173,6 +173,25 @@ export const TOOL_POLICIES: Readonly<
 // the model is what the user picks, defaulting from the tier.
 export const AgentModelSchema = z.enum(['opus', 'sonnet', 'haiku']);
 
+// Where one agent runs, when it differs from the app's choice: Claude
+// Code on the Claude plan, Codex on the ChatGPT plan, Harness's own agent
+// on the ChatGPT plan, or the configured open model.
+export const AgentEngineSchema = z.enum([
+  'claude',
+  'codex',
+  'chatgpt',
+  'openai',
+]);
+
+export const AGENT_ENGINES: Readonly<
+  Record<z.infer<typeof AgentEngineSchema>, { label: string }>
+> = {
+  claude: { label: 'Claude' },
+  codex: { label: 'Codex' },
+  chatgpt: { label: 'ChatGPT' },
+  openai: { label: 'Open model' },
+};
+
 export const AGENT_MODELS: Readonly<
   Record<
     z.infer<typeof AgentModelSchema>,
@@ -462,6 +481,8 @@ export const AgentSchema = z.strictObject({
   // For OpenAI-compatible runtimes: the endpoint's model id this agent
   // uses, when different from the configured default.
   endpointModel: z.string().min(1).max(120).optional(),
+  // Where this agent runs. Absent: wherever the app runs agents.
+  engine: AgentEngineSchema.optional(),
   work: AgentWorkStateSchema,
   currentTaskId: TaskIdSchema.optional(),
   taskIds: z.array(TaskIdSchema),
@@ -854,6 +875,7 @@ export type PlanSection = z.infer<typeof PlanSectionSchema>;
 export type PlanDocument = z.infer<typeof PlanDocumentSchema>;
 export type DocumentEditSource = z.infer<typeof DocumentEditSourceSchema>;
 export type AgentModel = z.infer<typeof AgentModelSchema>;
+export type AgentEngine = z.infer<typeof AgentEngineSchema>;
 
 export function agentModel(agent: {
   model?: AgentModel | undefined;

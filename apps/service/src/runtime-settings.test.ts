@@ -95,6 +95,7 @@ describe('runtime settings', () => {
       mode: 'live',
       provider: 'openai',
       model: 'openai/gpt-oss-120b',
+      engines: ['openai'],
     });
 
     // Saved for next start; unrelated lines untouched.
@@ -166,7 +167,7 @@ describe('runtime settings', () => {
   it('runs on Codex when Codex is signed in with ChatGPT, and refuses otherwise', async () => {
     let signedIn = false;
     const service = createService(config(), {
-      claudePlan: async () => ({ signedIn: false }),
+      claudePlan: async () => ({ signedIn: true, plan: 'pro' }),
       codexPlan: async () =>
         signedIn ? { signedIn: true, plan: 'plus' } : { signedIn: false },
     });
@@ -200,7 +201,12 @@ describe('runtime settings', () => {
         await service.inject({ method: 'GET', url: '/api/projects', headers })
       ).json(),
     );
-    expect(list.runtime).toEqual({ mode: 'live', provider: 'codex' });
+    // Each agent can be switched to either plan.
+    expect(list.runtime).toEqual({
+      mode: 'live',
+      provider: 'codex',
+      engines: ['claude', 'codex'],
+    });
     await service.close();
   });
 });

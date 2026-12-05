@@ -829,21 +829,26 @@ export function applyProjectEvent(
 
     case 'agent.model_changed': {
       const agent = requireAgent(next, event.payload.agentId);
-      const { model, endpointModel } = event.payload;
+      const { model, endpointModel, engine } = event.payload;
       const sameTier = model === undefined || agent.model === model;
       const sameEndpoint =
         endpointModel === undefined || agent.endpointModel === endpointModel;
-      if (sameTier && sameEndpoint) {
+      const sameEngine =
+        engine === undefined || (agent.engine ?? null) === engine;
+      if (sameTier && sameEndpoint && sameEngine) {
         throw new ProjectionError(
           'invalid_payload',
           `Agent ${agent.id} already runs on that model.`,
         );
       }
-      next.agents[agent.id] = {
+      const changed: Agent = {
         ...agent,
         ...(model ? { model } : {}),
         ...(endpointModel ? { endpointModel } : {}),
+        ...(engine ? { engine } : {}),
       };
+      if (engine === null) delete changed.engine;
+      next.agents[agent.id] = changed;
       targets.agent(agent.id);
       break;
     }

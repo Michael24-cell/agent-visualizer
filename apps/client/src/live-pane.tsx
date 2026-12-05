@@ -7,7 +7,10 @@ import {
 } from 'react';
 import { diffCounts, parseDiff } from './diff-rows';
 import {
+  AGENT_ENGINES,
   AGENT_MODELS,
+  AgentEngineSchema,
+  type AgentEngine,
   AgentModelSchema,
   TOOL_POLICIES,
   agentModel,
@@ -370,13 +373,26 @@ function ModelSelect({
   agent: Agent;
   busy: boolean;
   onChoose: (
-    choice: { model?: AgentModel; endpointModel?: string },
+    choice: {
+      model?: AgentModel;
+      endpointModel?: string;
+      engine?: AgentEngine | null;
+    },
     label: string,
   ) => void;
 }) {
   const provider = project.runtime.provider;
-  // One endpoint, many models: an open endpoint or the ChatGPT plan.
-  const byEndpoint = provider === 'openai' || provider === 'chatgpt';
+  // The app's own engine: Codex and Claude by name, the rest by endpoint.
+  const appEngine: AgentEngine | undefined =
+    provider === 'claude' || provider === 'codex' || provider === 'chatgpt'
+      ? provider
+      : provider === 'openai'
+        ? 'openai'
+        : undefined;
+  const engine = agent.engine ?? appEngine;
+  // One endpoint, many models: an open endpoint or the ChatGPT plan, when
+  // it is the app's own (its model list is the one Harness can read).
+  const byEndpoint = appEngine === 'openai' || appEngine === 'chatgpt';
   const [models, setModels] = useState<string[]>();
   useEffect(() => {
     if (!byEndpoint) return;
@@ -392,51 +408,87 @@ function ModelSelect({
       active = false;
     };
   }, [byEndpoint]);
+  if (!appEngine || !engine) return null;
 
-  // Codex uses the model set in its own settings; choosing per agent
-  // comes later.
-  if (provider === 'codex') return null;
-
-  if (byEndpoint) {
-    const current = agent.endpointModel ?? project.runtime.model ?? '';
-    const options = [...new Set([current, ...(models ?? [])])].filter(Boolean);
-    return (
-      <label className="composer-model" title="Model for this agent">
-        <span className="visually-hidden">Model for {agent.name}</span>
-        <select
-          value={current}
-          disabled={busy}
-          onChange={(event) =>
-            onChoose(
-              { endpointModel: event.target.value },
-              shortModelName(event.target.value),
-            )
-          }
-        >
-          {options.map((id) => (
-            <option key={id} value={id}>
-              {shortModelName(id)}
-            </option>
-          ))}
-        </select>
-      </label>
-    );
+  const ready = new Set<AgentEngine>([
+    ...(project.runtime.engines ?? []),
+    appEngine,
+    engine,
+  ]);
+  const choices: { value: string; label: string; group: AgentEngine }[] = [];
+  for (const each of AgentEngineSchema.options) {
+    if (!ready.has(each)) continue;
+    const name = AGENT_ENGINES[each].label;
+    if (each === 'claude') {
+      for (const tier of AgentModelSchema.options) {
+        choices.push({
+          value: `claude:${tier}`,
+          label: `${name} · ${AGENT_MODELS[tier].label}`,
+          group: each,
+        });
+      }
+    } else if (each === appEngine && byEndpoint) {
+      const current = agent.endpointModel ?? project.runtime.model ?? '';
+      for (const id of [...new Set([current, ...(models ?? [])])].filter(
+        Boolean,
+      )) {
+        choices.push({
+          value: `${each}:${id}`,
+          label: `${name} · ${shortModelName(id)}`,
+          group: each,
+        });
+      }
+    } else {
+      choices.push({ value: each, label: name, group: each });
+    }
   }
-  const tier = agentModel(agent);
+  const value =
+    engine === 'claude'
+      ? `claude:${agentModel(agent)}`
+      : engine === appEngine && byEndpoint
+        ? `${engine}:${agent.endpointModel ?? project.runtime.model ?? ''}`
+        : engine;
+  const current = choices.find((choice) => choice.value === value);
   return (
-    <label className="composer-model" title={AGENT_MODELS[tier].note}>
-      <span className="visually-hidden">Model for {agent.name}</span>
+    <label
+      className="composer-model"
+      title="Where this agent runs, from its next task on"
+    >
+      <span className="visually-hidden">Where {agent.name} runs</span>
       <select
-        value={tier}
+        value={current ? value : ''}
         disabled={busy}
         onChange={(event) => {
-          const model = AgentModelSchema.parse(event.target.value);
-          onChoose({ model }, AGENT_MODELS[model].label);
+          const picked = choices.find(
+            (choice) => choice.value === event.target.value,
+          );
+          if (!picked) return;
+          const [group, detail] = [
+            picked.group,
+            event.target.value.slice(picked.group.length + 1),
+          ];
+          // Back on the app's own engine: drop the agent's override.
+          const nextEngine = group === appEngine ? null : group;
+          onChoose(
+            {
+              ...(nextEngine !== (agent.engine ?? null)
+                ? { engine: nextEngine }
+                : {}),
+              ...(group === 'claude' && detail
+                ? { model: AgentModelSchema.parse(detail) }
+                : {}),
+              ...(group !== 'claude' && detail
+                ? { endpointModel: detail }
+                : {}),
+            },
+            picked.label,
+          );
         }}
       >
-        {AgentModelSchema.options.map((model) => (
-          <option key={model} value={model}>
-            {AGENT_MODELS[model].label}
+        {current ? null : <option value="">Choose…</option>}
+        {choices.map((choice) => (
+          <option key={choice.value} value={choice.value}>
+            {choice.label}
           </option>
         ))}
       </select>
