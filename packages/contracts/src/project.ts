@@ -669,6 +669,10 @@ export const OutputSchema = z.strictObject({
   location: z.string().min(1).optional(),
   // What changed, as a small line diff, when the runtime can tell.
   diff: z.string().min(1).max(20_000).optional(),
+  // Found by comparing the folder before and after the task, not reported
+  // by the agent (a change made through a shell command, say). Recorded
+  // once the task has ended.
+  found: z.literal(true).optional(),
   producedAtSequence: SequenceSchema,
 });
 

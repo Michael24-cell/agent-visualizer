@@ -43,10 +43,11 @@ through Harness's own agent loop, not Codex. Both change.
       (only the plan name is read). Codex asks before commands and edits;
       those go to Harness's ask step. Tested 2026-12-03 on ChatGPT Plus.
       Harness's own ChatGPT sign-in stays as the fallback without Codex.
-- [ ] **See what really changed.** Agents often change files through the
-      shell (`printf >>`, `sed -i`), which Review does not see as a file
-      change. After each task, read the change from git, as the MCP path
-      already does.
+- [x] **See what really changed.** Agents often change files through the
+      shell (`printf >>`, `sed -i`). After each task Harness compares its
+      before and after snapshots of the folder; files the agent changed
+      without reporting are added to Review ("not reported by the agent")
+      and named in the conversation. Works in folders without git too.
 - [x] **Asks that work like Claude Code.** Commands that only read
       (`git status`, `cat`, `sed -n`, `rg`) run without asking. A command
       ask offers "don't ask again for `npm test`" (a project rule, removable

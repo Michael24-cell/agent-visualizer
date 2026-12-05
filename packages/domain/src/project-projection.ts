@@ -1610,7 +1610,7 @@ export function applyProjectEvent(
           `Task ${task.id} belongs to another agent.`,
         );
       }
-      if (isTerminalTaskState(task.state)) {
+      if (isTerminalTaskState(task.state) && !output.found) {
         throw new ProjectionError(
           'state_mismatch',
           `Task ${task.id} is ${task.state}; it cannot produce more output.`,

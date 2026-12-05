@@ -34,6 +34,12 @@ const CHUNK = 200;
 
 export class SnapshotError extends Error {}
 
+export interface TreeChange {
+  readonly path: string;
+  readonly status: 'added' | 'modified' | 'deleted';
+  readonly diff: string;
+}
+
 interface Entry {
   readonly mode: string;
   readonly object: string;
@@ -145,6 +151,55 @@ export class Snapshots {
       to,
     ]);
     return out.split('\0').filter(Boolean);
+  }
+
+  // What changed between two trees, file by file, with each file's line
+  // diff (hunks only, no headers). Binary files have no diff. At most
+  // `limit` files are read; `more` counts the rest.
+  async changes(
+    projectId: string,
+    folder: string,
+    from: string,
+    to: string,
+    limit = 40,
+  ): Promise<{ files: TreeChange[]; more: number }> {
+    if (from === to) return { files: [], more: 0 };
+    const out = await this.git(projectId, folder, [
+      'diff-tree',
+      '-r',
+      '-z',
+      '--no-renames',
+      '--name-status',
+      from,
+      to,
+    ]);
+    const parts = out.split('\0').filter(Boolean);
+    const entries: { path: string; status: TreeChange['status'] }[] = [];
+    for (let i = 0; i + 1 < parts.length; i += 2) {
+      const code = parts[i]![0];
+      entries.push({
+        path: parts[i + 1]!,
+        status: code === 'A' ? 'added' : code === 'D' ? 'deleted' : 'modified',
+      });
+    }
+    const files: TreeChange[] = [];
+    for (const entry of entries.slice(0, limit)) {
+      const patch = await this.git(projectId, folder, [
+        'diff-tree',
+        '-p',
+        '--no-renames',
+        '--no-color',
+        '-U3',
+        from,
+        to,
+        '--',
+        entry.path,
+      ]);
+      const at = patch.indexOf('\n@@');
+      const diff = at < 0 ? '' : patch.slice(at + 1).trimEnd();
+      files.push({ ...entry, diff });
+    }
+    return { files, more: Math.max(0, entries.length - limit) };
   }
 
   private async entries(

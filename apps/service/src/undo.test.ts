@@ -180,6 +180,76 @@ const editShop: Work = (cwd) => {
   unlinkSync(join(cwd, 'notes.txt'));
 };
 
+describe('changes the agent did not report', () => {
+  it('records files changed outside any edit tool, and says so', async () => {
+    const { runTask, service, projectId, threadId } = setup();
+    const taskId = await runTask(
+      (cwd) => {
+        editShop(cwd);
+        writeFileSync(join(cwd, 'secret.log'), 'ignored\n');
+      },
+      [
+        {
+          kind: 'output',
+          outputKind: 'diff',
+          title: 'invoices.ts',
+          digest: 'added · +1 −0',
+          location: 'invoices.ts',
+        },
+        { kind: 'finish', reason: 'Done.' },
+      ],
+    );
+    const projection = service.getProject(projectId).projection;
+    const outputs = Object.values(projection.outputs).filter(
+      (output) => output.taskId === taskId,
+    );
+    const found = outputs.filter((output) => output.found);
+    expect(found.map((output) => output.location).sort()).toEqual([
+      'README.md',
+      'notes.txt',
+    ]);
+    const readme = found.find((output) => output.location === 'README.md')!;
+    expect(readme.digest).toBe('modified · +2 −0 · not reported by the agent');
+    expect(readme.diff).toContain('+Now with invoices.');
+    expect(
+      found.find((output) => output.location === 'notes.txt')!.digest,
+    ).toMatch(/^deleted · \+0 −1/);
+    // Reported once, not twice; ignored files are not listed.
+    expect(
+      outputs.filter((output) => output.location === 'invoices.ts'),
+    ).toHaveLength(1);
+    expect(outputs.some((o) => o.location === 'secret.log')).toBe(false);
+    expect(projection.tasks[taskId]!.state).toBe('done');
+    const bodies = service
+      .listMessages(projectId, threadId, { limit: 50 })
+      .messages.map((message) => message.body);
+    expect(bodies).toContain(
+      'Also changed, not reported by the agent: README.md, notes.txt. They are in Review, and Undo covers them.',
+    );
+  });
+
+  it('adds nothing when the agent reported every change', async () => {
+    const { runTask, service, projectId } = setup();
+    const taskId = await runTask(
+      (cwd) => writeFileSync(join(cwd, 'invoices.ts'), 'x\n'),
+      [
+        {
+          kind: 'output',
+          outputKind: 'diff',
+          title: 'invoices.ts',
+          digest: 'added · +1 −0',
+          location: 'invoices.ts',
+        },
+        { kind: 'finish', reason: 'Done.' },
+      ],
+    );
+    const outputs = Object.values(
+      service.getProject(projectId).projection.outputs,
+    ).filter((output) => output.taskId === taskId);
+    expect(outputs.filter((output) => output.found)).toHaveLength(0);
+  });
+});
+
 describe('undo from Review', () => {
   it('snapshots the folder before and after a task', async () => {
     const { service, projectId, runTask } = setup();

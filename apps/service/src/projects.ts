@@ -1155,10 +1155,123 @@ export class ProjectService {
         { taskId, phase, tree },
         { taskId, agentId: task.agentId, source: 'system' },
       );
+      const found =
+        phase === 'after' && !task.outside
+          ? await this.unreportedChanges(
+              projectId,
+              folder,
+              task,
+              task.snapshots!.before!.tree,
+              tree,
+            )
+          : [];
+      for (const [index, output] of found.entries()) {
+        const id = OutputIdSchema.parse(
+          `output_found_${randomUUID().slice(0, 8)}_${index}`,
+        );
+        batch.emit(
+          'output.produced',
+          {
+            output: {
+              ...output,
+              id,
+              projectId,
+              agentId: task.agentId,
+              taskId,
+              found: true,
+              producedAtSequence: batch.nextSequence(),
+            },
+          },
+          { taskId, agentId: task.agentId, source: 'system' },
+        );
+      }
+      const named = found.filter((output) => output.location);
+      const threadId = current.agents[task.agentId]?.threadId;
+      const thread = threadId ? current.threads[threadId] : undefined;
+      if (named.length && thread) {
+        const list = named
+          .slice(0, 5)
+          .map((output) => output.location)
+          .join(', ');
+        const rest = named.length > 5 ? ` and ${named.length - 5} more` : '';
+        batch.post(
+          thread,
+          systemAuthor,
+          `Also changed, not reported by the agent: ${list}${rest}. They are in Review, and Undo covers them.`,
+          'chat',
+          { taskId },
+        );
+      }
       batch.commit();
     } catch {
       // No snapshot: Undo explains it is not available for this task.
     }
+  }
+
+  // Files the task changed that it never reported: the folder before
+  // and after the task, compared, minus what the agent recorded. Agents
+  // often change files through the shell (printf >>, sed -i, a
+  // formatter), which no edit tool sees.
+  private async unreportedChanges(
+    projectId: ProjectId,
+    folder: string,
+    task: AgentTask,
+    before: string,
+    after: string,
+  ): Promise<
+    {
+      kind: 'diff';
+      title: string;
+      digest: string;
+      location?: string;
+      diff?: string;
+    }[]
+  > {
+    if (!this.snapshots || before === after) return [];
+    let changes: Awaited<ReturnType<Snapshots['changes']>>;
+    try {
+      changes = await this.snapshots.changes(projectId, folder, before, after);
+    } catch {
+      return [];
+    }
+    const root = folder.endsWith('/') ? folder : `${folder}/`;
+    const normal = (path: string) =>
+      (path.startsWith(root) ? path.slice(root.length) : path).replace(
+        /^\.\//,
+        '',
+      );
+    const projection = this.requireProjection(projectId);
+    const reported = new Set(
+      Object.values(projection.outputs)
+        .filter((output) => output.taskId === task.id && output.location)
+        .map((output) => normal(output.location!)),
+    );
+    const found: {
+      kind: 'diff';
+      title: string;
+      digest: string;
+      location?: string;
+      diff?: string;
+    }[] = changes.files
+      .filter((file) => !reported.has(file.path))
+      .map((file) => {
+        const { added, removed } = diffCounts(file.diff);
+        return {
+          kind: 'diff' as const,
+          title: file.path.slice(0, 120),
+          digest: `${file.status} · +${added} −${removed} · not reported by the agent`,
+          location: file.path,
+          ...(file.diff ? { diff: file.diff.slice(0, 20_000) } : {}),
+        };
+      });
+    if (changes.more > 0) {
+      found.push({
+        kind: 'diff',
+        title: `${changes.more} more changed files`,
+        digest: `${changes.more} more files changed; Undo covers them all.`,
+      });
+    }
+    return found;
   }
 
   // After a restart nothing is running any more, but tasks recorded as in
