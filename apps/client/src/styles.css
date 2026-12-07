@@ -4005,18 +4005,6 @@ button:disabled {
   border-right: 0;
   border-left: 1px solid var(--hairline);
 }
-@media (max-width: 1040px) {
-  .ws.has-side.has-detail {
-    grid-template-columns: 220px minmax(0, 1fr);
-    grid-template-areas: 'header header' 'side tabs' 'side panes';
-  }
-  .ws.has-side.has-detail .detail {
-    grid-area: panes;
-    z-index: 2;
-    border-left: 0;
-    background: var(--canvas);
-  }
-}
 @media (max-width: 820px) {
   .ws.has-side,
   .ws.has-side.has-detail {
@@ -6743,6 +6731,7 @@ button.change-title:hover {
   min-width: 0;
   min-height: 0;
   display: grid;
+  container: review / inline-size;
 }
 .review-slot[hidden] {
   display: none;
@@ -7271,7 +7260,9 @@ button.change-title:hover {
   font-style: normal;
 }
 
-@media (max-width: 760px) {
+/* Review sizes itself by its panel, not the window: below this the list
+   sits above the change instead of beside it. */
+@container review (max-width: 640px) {
   .review-view {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
@@ -7925,14 +7916,36 @@ button.change-title:hover {
 .ws-more[open] > summary {
   margin-bottom: 6px;
 }
+/* A narrower window keeps the conversation and the open panel side by
+   side: opening a panel folds the sidebar away, and if it is opened again
+   the three share the width. Only a phone-sized window stacks them. */
 @media (max-width: 1040px) {
+  .ws.has-detail,
+  .ws.has-detail.is-wide {
+    grid-template-columns: minmax(300px, 1fr) minmax(0, 1fr);
+  }
+  .ws.has-side.has-detail,
   .ws.has-side.has-detail.is-wide {
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 200px minmax(280px, 1fr) minmax(0, 1fr);
+  }
+  /* The older screen floated its panel over everything below 960px. */
+  .ws .detail {
+    position: static;
+    inset: auto;
+    z-index: auto;
   }
 }
+/* Phone-sized: one column; an open panel covers the conversation and its
+   × brings the conversation back. */
 @media (max-width: 820px) {
+  .ws.has-detail,
   .ws.has-detail.is-wide,
+  .ws.has-side.has-detail,
   .ws.has-side.has-detail.is-wide {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .ws .detail {
+    grid-area: panes;
+    z-index: 2;
   }
 }

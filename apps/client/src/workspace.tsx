@@ -97,6 +97,11 @@ export function Workspace({
   const [reviewOpened, setReviewOpened] = useState(false);
   const openPanel = (panel: Panel | undefined) => {
     if (panel === 'review') setReviewOpened(true);
+    // In a narrower window the sidebar folds away so the conversation and
+    // the panel both keep room; ☰ brings it back.
+    if (panel && typeof window !== 'undefined' && window.innerWidth <= 1100) {
+      setSideOpen(false);
+    }
     setDetail(panel);
   };
   const togglePanel = (panel: Panel) =>

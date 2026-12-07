@@ -75,8 +75,9 @@ through Harness's own agent loop, not Codex. Both change.
       Review, Plan, Map and the rest open one at a time in a panel beside
       it instead of replacing it. Rooms are tabs, two side by side at most.
       Settings, Playbook, Agents and History are folded into one sidebar
-      group. The Map sizes itself to the panel: three columns, or one when
-      narrow.
+      group. The Map and Review size themselves to the panel. In a narrower
+      window, opening a panel folds the sidebar so the chat and the panel
+      stay side by side; only a phone-sized window stacks them.
 
 ## 1. Make what is built correct
 

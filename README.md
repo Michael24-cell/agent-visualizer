@@ -89,7 +89,8 @@ and with Codex.
 A project is a folder plus everything Harness knows about the work in it.
 Opening one lands you in a conversation, as in Claude Code. Everything else
 opens in a panel beside it, one at a time, so the conversation never goes
-away.
+away. In a narrower window the sidebar folds away when a panel opens (☰
+brings it back).
 
 - **Conversation.** One room per agent, plus the **Planner**, as tabs; two
   can sit side by side. Type to give an agent work, `/chat` to talk without
