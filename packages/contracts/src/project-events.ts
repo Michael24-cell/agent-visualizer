@@ -414,6 +414,8 @@ export const ProjectEventSchema = z.discriminatedUnion('type', [
       provider: UsageProviderSchema,
       inputTokens: z.number().int().nonnegative(),
       outputTokens: z.number().int().nonnegative(),
+      // The part of inputTokens re-read from the prompt cache.
+      cachedInputTokens: z.number().int().nonnegative().optional(),
     }),
   ),
 

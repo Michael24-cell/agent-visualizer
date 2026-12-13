@@ -4665,6 +4665,14 @@ export class ProjectService {
             provider: intent.provider,
             inputTokens: Math.max(0, Math.round(intent.inputTokens)),
             outputTokens: Math.max(0, Math.round(intent.outputTokens)),
+            ...(intent.cachedInputTokens
+              ? {
+                  cachedInputTokens: Math.min(
+                    Math.max(0, Math.round(intent.inputTokens)),
+                    Math.max(0, Math.round(intent.cachedInputTokens)),
+                  ),
+                }
+              : {}),
           },
           meta,
         );

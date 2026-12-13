@@ -528,6 +528,8 @@ export type AgentStepIntent =
       provider: 'anthropic' | 'openai' | 'groq' | 'local' | 'chatgpt';
       inputTokens: number;
       outputTokens: number;
+      // The part of inputTokens re-read from the prompt cache.
+      cachedInputTokens?: number;
     }
   | { kind: 'finish'; reason: string; alreadySaid?: boolean }
   | { kind: 'fail'; reason: string };

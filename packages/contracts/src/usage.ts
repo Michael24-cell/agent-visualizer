@@ -29,6 +29,9 @@ export const UsageBucketSchema = z.strictObject({
   provider: UsageProviderSchema,
   inputTokens: z.number().int().nonnegative(),
   outputTokens: z.number().int().nonnegative(),
+  // The part of inputTokens re-read from the prompt cache each turn.
+  // Absent where it was not recorded (work from before it was).
+  cachedInputTokens: z.number().int().nonnegative().optional(),
   calls: z.number().int().positive(),
 });
 

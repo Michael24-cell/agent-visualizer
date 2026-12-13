@@ -200,6 +200,7 @@ describe('Codex runner', () => {
         provider: 'chatgpt',
         inputTokens: 41_393,
         outputTokens: 122,
+        cachedInputTokens: 27_392,
       },
       { kind: 'finish', reason: 'Added the line.', alreadySaid: true },
     ]);

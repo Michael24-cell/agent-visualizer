@@ -251,6 +251,7 @@ export class SqliteProjectStore {
                 json_extract(event_core_json, '$.payload.provider') AS provider,
                 SUM(json_extract(event_core_json, '$.payload.inputTokens')) AS inputTokens,
                 SUM(json_extract(event_core_json, '$.payload.outputTokens')) AS outputTokens,
+                SUM(coalesce(json_extract(event_core_json, '$.payload.cachedInputTokens'), 0)) AS cachedInputTokens,
                 COUNT(*) AS calls
          FROM project_events
          WHERE project_id = ?
@@ -266,11 +267,13 @@ export class SqliteProjectStore {
       provider: UsageBucket['provider'];
       inputTokens: number;
       outputTokens: number;
+      cachedInputTokens: number;
       calls: number;
     }[];
-    return rows.map(({ agentId, ...row }) => ({
+    return rows.map(({ agentId, cachedInputTokens, ...row }) => ({
       ...row,
       ...(agentId ? { agentId } : {}),
+      ...(cachedInputTokens ? { cachedInputTokens } : {}),
     }));
   }
 

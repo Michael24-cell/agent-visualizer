@@ -101,6 +101,13 @@ function add(
       ...current,
       inputTokens: current.inputTokens + bucket.inputTokens,
       outputTokens: current.outputTokens + bucket.outputTokens,
+      ...(current.cachedInputTokens || bucket.cachedInputTokens
+        ? {
+            cachedInputTokens:
+              (current.cachedInputTokens ?? 0) +
+              (bucket.cachedInputTokens ?? 0),
+          }
+        : {}),
       calls: current.calls + 1,
     });
   } else {
@@ -158,6 +165,9 @@ function claudeLine(tally: FileTally, line: string) {
     provider: 'anthropic',
     inputTokens,
     outputTokens,
+    ...(count(usage.cache_read_input_tokens)
+      ? { cachedInputTokens: count(usage.cache_read_input_tokens) }
+      : {}),
   });
 }
 
@@ -207,6 +217,14 @@ function codexLine(tally: FileTally, folder: string, line: string) {
     provider: 'chatgpt',
     inputTokens,
     outputTokens,
+    ...(count(last.cached_input_tokens)
+      ? {
+          cachedInputTokens: Math.min(
+            inputTokens,
+            count(last.cached_input_tokens),
+          ),
+        }
+      : {}),
   });
 }
 

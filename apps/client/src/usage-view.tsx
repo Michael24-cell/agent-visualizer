@@ -16,6 +16,7 @@ import {
   dailyUsage,
   heaviestTasks,
   usageByAgent,
+  cachedInput,
   windowSpend,
   type UsageDay,
   type UsageKind,
@@ -99,6 +100,7 @@ export function UsageView({
     () => (report ? usageByAgent(report, project) : []),
     [report, project],
   );
+  const cached = useMemo(() => (report ? cachedInput(report) : 0), [report]);
   const inWindow = useMemo(
     () => (report ? windowSpend(report) : undefined),
     [report],
@@ -146,6 +148,15 @@ export function UsageView({
             </p>
             {inWindow.tokens > 0 ? (
               <p className="usage-note">{describeSpend(inWindow)}</p>
+            ) : null}
+            {cached > 0 ? (
+              <p className="usage-note">
+                {formatTokens(cached)} of these (
+                {Math.round((cached / Math.max(1, inWindow.tokens)) * 100)}%)
+                are cached input: the conversation so far, read again on each
+                turn. Fresh input and replies are{' '}
+                {formatTokens(Math.max(0, inWindow.tokens - cached))}.
+              </p>
             ) : null}
             <DayChart days={daily} />
           </>

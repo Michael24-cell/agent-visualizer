@@ -154,3 +154,13 @@ export function heaviestTasks(
     .sort((a, b) => b.spend.tokens - a.spend.tokens)
     .slice(0, count);
 }
+
+// Input re-read from the prompt cache each turn. It is in the totals,
+// like everything the work used, but it is the same text read again, so
+// it is shown on its own to keep a big total from misleading.
+export function cachedInput(report: UsageReport): number {
+  return report.buckets.reduce(
+    (sum, bucket) => sum + (bucket.cachedInputTokens ?? 0),
+    0,
+  );
+}

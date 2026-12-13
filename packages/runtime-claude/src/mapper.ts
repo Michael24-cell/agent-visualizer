@@ -95,7 +95,7 @@ export class ClaudeMessageMapper {
   // across turns of one query, so each result reports only what is new.
   private readonly reported = new Map<
     string,
-    { input: number; output: number }
+    { input: number; output: number; cached: number }
   >();
   private finished = false;
   private lastSaid = '';
@@ -262,10 +262,19 @@ export class ClaudeMessageMapper {
         (totals.cacheReadInputTokens ?? 0) +
         (totals.cacheCreationInputTokens ?? 0);
       const output = totals.outputTokens ?? 0;
-      const before = this.reported.get(modelId) ?? { input: 0, output: 0 };
-      this.reported.set(modelId, { input, output });
+      const cached = totals.cacheReadInputTokens ?? 0;
+      const before = this.reported.get(modelId) ?? {
+        input: 0,
+        output: 0,
+        cached: 0,
+      };
+      this.reported.set(modelId, { input, output, cached });
       const inputTokens = Math.max(0, input - before.input);
       const outputTokens = Math.max(0, output - before.output);
+      const cachedInputTokens = Math.min(
+        inputTokens,
+        Math.max(0, cached - before.cached),
+      );
       if (inputTokens === 0 && outputTokens === 0) continue;
       intents.push({
         kind: 'usage',
@@ -273,6 +282,7 @@ export class ClaudeMessageMapper {
         provider: 'anthropic',
         inputTokens,
         outputTokens,
+        ...(cachedInputTokens ? { cachedInputTokens } : {}),
       });
     }
     return intents;

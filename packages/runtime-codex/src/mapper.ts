@@ -34,6 +34,8 @@ export interface CodexItem {
 
 interface TokenTotals {
   readonly inputTokens: number;
+  // The part of inputTokens read from the prompt cache.
+  readonly cachedInputTokens: number;
   readonly outputTokens: number;
 }
 
@@ -44,8 +46,16 @@ const DIFF_MAX = 20_000;
 export class CodexEventMapper {
   // What each file change in progress touches, for the approval card.
   private readonly started = new Map<string, CodexItem>();
-  private total: TokenTotals = { inputTokens: 0, outputTokens: 0 };
-  private reported: TokenTotals = { inputTokens: 0, outputTokens: 0 };
+  private total: TokenTotals = {
+    inputTokens: 0,
+    cachedInputTokens: 0,
+    outputTokens: 0,
+  };
+  private reported: TokenTotals = {
+    inputTokens: 0,
+    cachedInputTokens: 0,
+    outputTokens: 0,
+  };
   private lastSaid = '';
   private ended = false;
 
@@ -73,6 +83,7 @@ export class CodexEventMapper {
           | {
               total?: {
                 inputTokens?: number;
+                cachedInputTokens?: number;
                 outputTokens?: number;
                 reasoningOutputTokens?: number;
               };
@@ -83,6 +94,7 @@ export class CodexEventMapper {
           // used. Reasoning counts as output.
           this.total = {
             inputTokens: usage.total.inputTokens ?? 0,
+            cachedInputTokens: usage.total.cachedInputTokens ?? 0,
             outputTokens:
               (usage.total.outputTokens ?? 0) +
               (usage.total.reasoningOutputTokens ?? 0),
@@ -128,6 +140,13 @@ export class CodexEventMapper {
   usage(): AgentStepIntent[] {
     const inputTokens = this.total.inputTokens - this.reported.inputTokens;
     const outputTokens = this.total.outputTokens - this.reported.outputTokens;
+    const cachedInputTokens = Math.min(
+      Math.max(0, inputTokens),
+      Math.max(
+        0,
+        this.total.cachedInputTokens - this.reported.cachedInputTokens,
+      ),
+    );
     if (inputTokens <= 0 && outputTokens <= 0) return [];
     this.reported = this.total;
     return [
@@ -137,6 +156,7 @@ export class CodexEventMapper {
         provider: 'chatgpt',
         inputTokens: Math.max(0, inputTokens),
         outputTokens: Math.max(0, outputTokens),
+        ...(cachedInputTokens ? { cachedInputTokens } : {}),
       },
     ];
   }

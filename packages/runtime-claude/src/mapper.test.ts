@@ -285,6 +285,8 @@ describe('token usage', () => {
         provider: 'anthropic',
         inputTokens: 37_000,
         outputTokens: 900,
+        // Cache reads are in the input and also reported on their own.
+        cachedInputTokens: 30_000,
       },
       {
         kind: 'usage',

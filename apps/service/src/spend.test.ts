@@ -38,6 +38,8 @@ const TURN: AgentStepIntent = {
   provider: 'anthropic',
   inputTokens: 100_000,
   outputTokens: 10_000,
+  // Part of the input, read from the cache; does not change the price.
+  cachedInputTokens: 80_000,
 };
 
 const PLANNER: ModelPlanner = {
@@ -214,6 +216,7 @@ describe('usage over time', () => {
       provider: 'anthropic',
       inputTokens: 300_000,
       outputTokens: 30_000,
+      cachedInputTokens: 240_000,
       calls: 3,
     });
     expect(bucket.hour).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}$/);

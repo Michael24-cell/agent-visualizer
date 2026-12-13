@@ -202,6 +202,11 @@ describe('usage from Claude Code and Codex used directly', () => {
       ['codex', '2026-12-13T11', 'gpt-5.5-codex', 'chatgpt', 3_000, 140, 1],
       ['codex', '2026-12-13T12', 'gpt-5.5', 'chatgpt', 40_000, 0, 1],
     ]);
+    // Cache reads are counted in input and also kept on their own.
+    expect(
+      first.buckets.find((bucket) => bucket.hour === '2026-12-13T09')
+        ?.cachedInputTokens,
+    ).toBe(1_000);
     expect(first.tools).toEqual([
       { tool: 'claude-code', sessions: 2, approximate: false },
       { tool: 'codex', sessions: 2, approximate: true },
