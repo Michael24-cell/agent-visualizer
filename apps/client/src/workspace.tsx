@@ -50,6 +50,7 @@ import { MapView } from './map-view';
 import { ReviewView } from './review-view';
 import { ProjectDetail, type DetailItem } from './project-panel';
 import { PromptsView } from './prompts-view';
+import { roomToFollow, stagePanel } from './stage-panel';
 
 // The project screen, conversation first: the conversation fills the
 // middle, as in Claude Code. Review, Plan, Map and the rest open one at a
@@ -92,11 +93,29 @@ export function Workspace({
   const [sideOpen, setSideOpen] = useState(
     () => typeof window === 'undefined' || window.innerWidth > 960,
   );
-  const [detail, setDetail] = useState<Panel>();
+  // The panel beside the conversation. Until you pick one yourself, it
+  // follows the project's stage (Overview, Plan, Map, Review) in a window
+  // wide enough to show it without folding the sidebar.
+  const [detail, setDetail] = useState<Panel | undefined>(() =>
+    roomToFollow() ? stagePanel(initial.summary.status) : undefined,
+  );
+  const [following, setFollowing] = useState(true);
   const [artifact, setArtifact] = useState<string>();
   // Review keeps its place while you go and ask about something.
-  const [reviewOpened, setReviewOpened] = useState(false);
+  const [reviewOpened, setReviewOpened] = useState(detail === 'review');
+  const [seenStatus, setSeenStatus] = useState(initial.summary.status);
+  const status = project.summary.status;
+  if (status !== seenStatus) {
+    setSeenStatus(status);
+    const next = stagePanel(status);
+    if (next && next !== detail && following && roomToFollow()) {
+      if (next === 'review') setReviewOpened(true);
+      setDetail(next);
+    }
+  }
   const openPanel = (panel: Panel | undefined) => {
+    // Your own choice stops the following until you close the panel.
+    setFollowing(panel === undefined);
     if (panel === 'review') setReviewOpened(true);
     // In a narrower window the sidebar folds away so the conversation and
     // the panel both keep room; ☰ brings it back.
@@ -116,7 +135,7 @@ export function Workspace({
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const openArtifact = (path: string) => {
     setArtifact(path);
-    setDetail('artifacts');
+    openPanel('artifacts');
   };
   const [picking, setPicking] = useState(false);
   const repository = project.projection.project.repository;
@@ -212,7 +231,7 @@ export function Workspace({
     )
       .then((result) => {
         updateProject(result.project);
-        setDetail('plan');
+        openPanel('plan');
         onNotice(`Added to Plan · ${PLAN_SECTIONS[sectionId].title}.`);
       })
       .catch((error: unknown) =>

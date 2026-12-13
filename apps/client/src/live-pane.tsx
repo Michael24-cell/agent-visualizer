@@ -14,6 +14,8 @@ import {
   type AgentEngine,
   AgentModelSchema,
   TOOL_POLICIES,
+  PLANNING_DEPTHS,
+  PlanningDepthSchema,
   agentModel,
   describeSpend,
   formatTokens,
@@ -34,6 +36,13 @@ import {
   commandRuleFor,
 } from '@harness/contracts';
 import { Markdown } from './markdown';
+
+// The words each setup choice sends; the Planner reads them back.
+const DEPTH_WORDS = {
+  quick: 'Quick start',
+  guided: 'Guided setup',
+  deep: 'Deep planning',
+} as const;
 import {
   NO_RECALL,
   caretAllowsRecall,
@@ -1075,9 +1084,9 @@ export function LivePane({
     }
   };
 
-  const submit = (event?: FormEvent) => {
+  const submit = (event?: FormEvent, text: string = value) => {
     event?.preventDefault();
-    const parsed = parseLiveInput(value);
+    const parsed = parseLiveInput(text);
     if (parsed.kind === 'empty') return;
     if (parsed.kind === 'unknown') {
       setFeedback(`/${parsed.name} is not a command here. Try /chat or /stop.`);
@@ -1168,6 +1177,14 @@ export function LivePane({
     });
   };
 
+  // While the Planner is still setting up (no plan yet), how much it asks
+  // first is one click: each choice says it in words the Planner reads.
+  const setupChoices =
+    target.kind === 'coordinator' &&
+    Object.keys(project.projection.plans).length === 0 &&
+    Object.keys(project.projection.tasks).length === 0
+      ? (project.projection.project.planningDepth ?? 'guided')
+      : undefined;
   const title = liveTargetTitle(target);
   const category = target.kind === 'agent' ? target.agent.category : 'neutral';
   const work = target.kind === 'agent' ? target.agent.work : undefined;
@@ -1597,6 +1614,28 @@ export function LivePane({
           >
             ×
           </button>
+        </div>
+      ) : null}
+      {setupChoices ? (
+        <div
+          className="setup-depth"
+          role="group"
+          aria-label="How much to ask first"
+        >
+          <span>Setup</span>
+          {PlanningDepthSchema.options.map((depth) => (
+            <button
+              key={depth}
+              type="button"
+              className="chip"
+              aria-pressed={setupChoices === depth}
+              title={PLANNING_DEPTHS[depth].note}
+              disabled={busy || threadBusy}
+              onClick={() => submit(undefined, DEPTH_WORDS[depth])}
+            >
+              {PLANNING_DEPTHS[depth].label}
+            </button>
+          ))}
         </div>
       ) : null}
       <form

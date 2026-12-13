@@ -7869,6 +7869,35 @@ button.change-title:hover {
   display: grid;
   overflow: auto;
 }
+/* How much the Planner asks first, while setting up. */
+.setup-depth {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.setup-depth .chip {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+.setup-depth .chip[aria-pressed='true'] {
+  border-color: var(--text-secondary);
+  background: var(--surface-selected);
+  color: var(--text);
+}
+.setup-depth .chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Prompts: everything you asked, newest first. */
 .prompts-view {
   min-width: 0;

@@ -44,6 +44,7 @@ import {
   type MessageContext,
   type MessageIntent,
   type MessagesQuery,
+  type PlanningDepth,
   type Message,
   type PromptsPage,
   type PromptsQuery,
@@ -104,7 +105,13 @@ import {
   findMethod,
   nextAgentStep,
   pendingField,
+  pendingFieldAt,
   planIntake,
+  depthFromPhrase,
+  midIntake,
+  quickStart,
+  FIELD_QUESTIONS,
+  type IntakeUpdate,
   requiredFieldsSettled,
   subjectOf,
   planAgentIntents,
@@ -2193,6 +2200,9 @@ export class ProjectService {
     body: string,
   ): { readonly planId?: string } | undefined {
     if (parseDocumentEdit(body)) return undefined;
+    // Setup words and answers to the Overview's questions never draft.
+    if (depthFromPhrase(body)) return undefined;
+    if (this.inIntake(projection)) return undefined;
     const open = this.openPlanProposal(projection);
     const classified = classifyCoordinatorMessage(body, Boolean(open));
     if (classified.kind === 'request_work') return {};
@@ -2498,6 +2508,189 @@ export class ProjectService {
     this.pinMethod(batch, taskId, safe(command.commandId));
   }
 
+  // A plan from a work request in plain words: the Plan document notes it,
+  // a goal is inferred if none was given, and the plan is proposed.
+  private planFromWords(
+    batch: ProjectBatch,
+    projectId: ProjectId,
+    thread: Thread,
+    suffix: string,
+    body: string,
+    messageId: string | undefined,
+    drafted?: Drafted,
+  ) {
+    const projection = batch.current;
+    const live = this.livePlan(projection);
+    this.fillPlanFromRequest(batch, body, messageId);
+    if (projection.brief.fields.goal.state === 'missing') {
+      batch.emit(
+        'brief.field_updated',
+        {
+          fieldId: 'goal',
+          to: 'inferred',
+          value: subjectOf(body),
+          source: 'coordinator',
+          ...(messageId ? { messageId } : {}),
+        },
+        { source: 'coordinator', adapter: SIMULATED_CONVERSATION_ADAPTER },
+      );
+    }
+    const plan = this.recordPlan(
+      batch,
+      projectId,
+      suffix,
+      body,
+      drafted?.shape ??
+        planFromRequest(body, { features: this.planFeatures(batch) }),
+      live?.id,
+    );
+    const proposalId = this.proposePlan(
+      batch,
+      projectId,
+      thread,
+      suffix,
+      plan,
+      messageId,
+    );
+    batch.post(
+      thread,
+      coordinatorAuthor,
+      `Plan v${plan.version} is ready: ${plan.tasks.length} ${plan.tasks.length === 1 ? 'task' : 'tasks'}. Assign to agents, or tell me what to change.${drafted ? ` ${drafted.note}` : ''}`,
+      'chat',
+      { proposalId },
+    );
+  }
+
+  // Still setting up: an Overview question is open and no plan or task
+  // exists yet, so a message answers the question. Once there is a plan, messages edit
+  // or extend it as usual.
+  private inIntake(projection: ProjectProjection): boolean {
+    return (
+      Object.keys(projection.plans).length === 0 &&
+      Object.keys(projection.tasks).length === 0 &&
+      midIntake(projection.brief, this.depthOf(projection))
+    );
+  }
+
+  private depthOf(projection: ProjectProjection): PlanningDepth {
+    return projection.project.planningDepth ?? 'guided';
+  }
+
+  // One answer to the Overview's open question. At quick start, a goal is
+  // all it waits for: the rest is skipped and a plan follows.
+  private answerIntake(
+    batch: ProjectBatch,
+    projectId: ProjectId,
+    thread: Thread,
+    suffix: string,
+    body: string,
+    messageId: string | undefined,
+  ) {
+    const depth = this.depthOf(batch.current);
+    const intake = planIntake(batch.current.brief, body);
+    this.applyBriefUpdates(batch, intake.updates, messageId);
+    if (depth === 'quick') {
+      this.startQuick(batch, projectId, thread, suffix, messageId);
+      return;
+    }
+    batch.post(thread, coordinatorAuthor, intake.reply);
+    this.offerMethodOnce(batch, projectId, thread, suffix, messageId);
+  }
+
+  private applyBriefUpdates(
+    batch: ProjectBatch,
+    updates: readonly IntakeUpdate[],
+    messageId: string | undefined,
+  ) {
+    for (const update of updates) {
+      batch.emit(
+        'brief.field_updated',
+        {
+          fieldId: update.fieldId,
+          to: update.to,
+          ...(update.value ? { value: update.value } : {}),
+          source: update.to === 'inferred' ? 'coordinator' : 'user',
+          ...(messageId ? { messageId } : {}),
+        },
+        { source: update.to === 'inferred' ? 'coordinator' : 'user' },
+      );
+    }
+  }
+
+  // "Quick start", "Guided setup", "Deep planning": how much the Planner
+  // asks before it plans. Saying it again only repeats where things stand.
+  private changeDepth(
+    batch: ProjectBatch,
+    projectId: ProjectId,
+    thread: Thread,
+    suffix: string,
+    depth: PlanningDepth,
+    messageId: string | undefined,
+  ) {
+    if (this.depthOf(batch.current) !== depth) {
+      batch.emit(
+        'project.planning_depth_changed',
+        { depth },
+        { source: 'user' },
+      );
+    }
+    if (depth === 'quick') {
+      this.startQuick(batch, projectId, thread, suffix, messageId);
+      return;
+    }
+    const brief = batch.current.brief;
+    const next = pendingField(brief);
+    const lead =
+      depth === 'deep'
+        ? 'Deep planning: I will settle every Overview question, constraints and checks included, before any plan.'
+        : 'Guided setup: one question at a time until the Overview has a goal, scope and finish line.';
+    const hasWork =
+      Object.keys(batch.current.tasks).length > 0 ||
+      Boolean(this.livePlan(batch.current));
+    batch.post(
+      thread,
+      coordinatorAuthor,
+      next
+        ? `${lead} ${FIELD_QUESTIONS[next]}`
+        : `${lead} The Overview is already settled.${hasWork ? '' : ' Tell me what to build and I will propose a plan.'}`,
+    );
+  }
+
+  // Quick start: every open Overview question is skipped (inferred answers
+  // stay, marked unconfirmed) and the goal becomes the request for a plan.
+  // Uses the built-in planner, so it spends nothing.
+  private startQuick(
+    batch: ProjectBatch,
+    projectId: ProjectId,
+    thread: Thread,
+    suffix: string,
+    messageId: string | undefined,
+  ) {
+    const brief = batch.current.brief;
+    const goal = brief.fields.goal.value;
+    if (brief.fields.goal.state === 'missing' || !goal) {
+      batch.post(
+        thread,
+        coordinatorAuthor,
+        'Quick start: what are we building? One sentence is enough, and I will plan from it.',
+      );
+      return;
+    }
+    const quick = quickStart(brief);
+    this.applyBriefUpdates(batch, quick.updates, messageId);
+    const hasWork =
+      Object.keys(batch.current.tasks).length > 0 ||
+      Boolean(this.livePlan(batch.current)) ||
+      Boolean(this.openPlanProposal(batch.current));
+    batch.post(
+      thread,
+      coordinatorAuthor,
+      `Quick start: the remaining questions are skipped. ${quick.assumed}; correct anything in the Overview.${hasWork ? ' There is already a plan, so nothing new is drafted.' : ''}`,
+    );
+    if (hasWork) return;
+    this.planFromWords(batch, projectId, thread, suffix, goal, messageId);
+  }
+
   // A work request leaves its mark on the Plan document before any task
   // exists: the overview if empty, and its parts as features.
   private fillPlanFromRequest(
@@ -2666,29 +2859,24 @@ export class ProjectService {
       this.applyDocumentEdit(batch, thread, documentEdit, messageId);
       return;
     }
+    const suffix = safe(commandId);
+    const depth = this.depthOf(projection);
+    const asked = depthFromPhrase(body);
+    if (asked) {
+      this.changeDepth(batch, projectId, thread, suffix, asked, messageId);
+      return;
+    }
+    if (this.inIntake(projection)) {
+      this.answerIntake(batch, projectId, thread, suffix, body, messageId);
+      return;
+    }
     const open = this.openPlanProposal(projection);
     const classified = classifyCoordinatorMessage(body, Boolean(open));
-    const suffix = safe(commandId);
 
     switch (classified.kind) {
       case 'note': {
-        if (pendingField(projection.brief)) {
-          const intake = planIntake(projection.brief, body);
-          for (const update of intake.updates) {
-            batch.emit(
-              'brief.field_updated',
-              {
-                fieldId: update.fieldId,
-                to: update.to,
-                ...(update.value ? { value: update.value } : {}),
-                source: update.to === 'inferred' ? 'coordinator' : 'user',
-                ...(messageId ? { messageId } : {}),
-              },
-              { source: update.to === 'inferred' ? 'coordinator' : 'user' },
-            );
-          }
-          batch.post(thread, coordinatorAuthor, intake.reply);
-          this.offerMethodOnce(batch, projectId, thread, suffix, messageId);
+        if (pendingFieldAt(projection.brief, depth)) {
+          this.answerIntake(batch, projectId, thread, suffix, body, messageId);
           return;
         }
         for (const intent of planCoordinatorIntents({
@@ -2807,44 +2995,14 @@ export class ProjectService {
         return;
       }
       case 'request_work': {
-        const live = this.livePlan(projection);
-        this.fillPlanFromRequest(batch, body, messageId);
-        if (projection.brief.fields.goal.state === 'missing') {
-          batch.emit(
-            'brief.field_updated',
-            {
-              fieldId: 'goal',
-              to: 'inferred',
-              value: subjectOf(body),
-              source: 'coordinator',
-              ...(messageId ? { messageId } : {}),
-            },
-            { source: 'coordinator', adapter: SIMULATED_CONVERSATION_ADAPTER },
-          );
-        }
-        const plan = this.recordPlan(
+        this.planFromWords(
           batch,
           projectId,
+          thread,
           suffix,
           body,
-          drafted?.shape ??
-            planFromRequest(body, { features: this.planFeatures(batch) }),
-          live?.id,
-        );
-        const proposalId = this.proposePlan(
-          batch,
-          projectId,
-          thread,
-          suffix,
-          plan,
           messageId,
-        );
-        batch.post(
-          thread,
-          coordinatorAuthor,
-          `Plan v${plan.version} is ready: ${plan.tasks.length} ${plan.tasks.length === 1 ? 'task' : 'tasks'}. Assign to agents, or tell me what to change.${said}`,
-          'chat',
-          { proposalId },
+          drafted,
         );
         return;
       }

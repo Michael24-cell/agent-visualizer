@@ -132,6 +132,18 @@ each thing, nothing on screen that does not help you decide or act.
       a finished Overview into a work request, fix a failed task or a
       failing check); Tab takes it. Read from the project's state, so it
       runs no model and costs nothing.
+- [x] **The panel follows the work.** In a wide window the panel beside
+      the conversation shows what fits the stage: the Overview while
+      setting up, the Plan while one waits, the Map while agents work, and
+      Review once work fails or finishes. Opening a panel yourself stops the
+      following until you close it.
+- [x] **Quick start, guided setup, deep planning.** Chips in the Planner
+      room (or saying "quick start", "deep planning") choose how much it
+      asks first. Quick start skips the questions, says what it assumed and
+      plans from the goal with the built-in planner (no model use). Deep
+      planning settles every Overview question first. Fixed on the way: an
+      Overview answer with a work word in it ("I can add and list them")
+      started a plan instead of being recorded.
 - [ ] **Usage.** One view: tokens and cost over time, per agent and per
       task, with the limit marked. Today it is a chip on each pane, and
       tasks done by Claude Code or Codex record no usage at all; read it

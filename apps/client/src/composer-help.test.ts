@@ -72,6 +72,7 @@ function project(parts: {
   const settled = { state: 'confirmed', value: 'x' };
   return {
     projection: {
+      project: {},
       brief: {
         fields: {
           goal: { state: 'confirmed', value: 'A tracker for job applications' },

@@ -467,6 +467,17 @@ export function applyProjectEvent(
       break;
     }
 
+    case 'project.planning_depth_changed': {
+      if ((next.project.planningDepth ?? 'guided') === event.payload.depth) {
+        throw new ProjectionError(
+          'invalid_payload',
+          `Planning depth is already ${event.payload.depth}.`,
+        );
+      }
+      next.project = { ...next.project, planningDepth: event.payload.depth };
+      break;
+    }
+
     case 'project.repository_attached': {
       // Re-attaching is allowed (the user moved or renamed the folder); the
       // event history keeps every attachment.

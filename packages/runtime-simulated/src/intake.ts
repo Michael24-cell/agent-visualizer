@@ -4,6 +4,7 @@ import {
   type Brief,
   type BriefFieldId,
   type MethodDefinition,
+  type PlanningDepth,
 } from '@harness/contracts';
 
 // Deterministic project intake. The coordinator asks for the highest-priority
@@ -177,6 +178,73 @@ export function planIntake(brief: Brief, body: string): IntakeResult {
     handled: updates.length > 0,
     reply: `${prefix}${question}`,
   };
+}
+
+// Asking for a planning depth in plain words. Only a short message counts,
+// so "skip setup" inside a longer request is read as the request.
+const DEPTH_PHRASES: ReadonlyArray<readonly [RegExp, PlanningDepth]> = [
+  [
+    /^\s*(quick start|skip (the )?setup|use your (own )?judge?ment|just get started|just start)\s*[.!]?\s*$/i,
+    'quick',
+  ],
+  [/^\s*(guided( setup)?|guide me)\s*[.!]?\s*$/i, 'guided'],
+  [
+    /^\s*(deep planning|plan (it )?in depth|go deep|plan (it )?carefully)\s*[.!]?\s*$/i,
+    'deep',
+  ],
+];
+
+export function depthFromPhrase(body: string): PlanningDepth | undefined {
+  if (body.length > 60) return undefined;
+  return DEPTH_PHRASES.find(([pattern]) => pattern.test(body))?.[1];
+}
+
+// The words each depth chip sends, read back by depthFromPhrase.
+export const DEPTH_PHRASE: Record<PlanningDepth, string> = {
+  quick: 'Quick start',
+  guided: 'Guided setup',
+  deep: 'Deep planning',
+};
+
+// The question the Planner is waiting on at this depth. Quick start waits
+// only for a goal; guided and deep ask every field in order.
+export function pendingFieldAt(
+  brief: Brief,
+  depth: PlanningDepth,
+): BriefFieldId | undefined {
+  if (depth === 'quick') {
+    return brief.fields.goal.state === 'missing' ? 'goal' : undefined;
+  }
+  return pendingField(brief);
+}
+
+// A required field still open, once a goal exists: the conversation is in
+// the middle of the Overview, so the message answers the question rather
+// than starting work ("I can add and list them" is an answer, not a task).
+export function midIntake(brief: Brief, depth: PlanningDepth): boolean {
+  if (brief.fields.goal.state === 'missing') return false;
+  if (depth === 'quick') return false;
+  const fields = depth === 'deep' ? FIELD_PRIORITY : BRIEF_REQUIRED_FIELDS;
+  return fields.some((fieldId) =>
+    ['missing', 'inferred'].includes(brief.fields[fieldId].state),
+  );
+}
+
+// Quick start: every open question is skipped, inferred answers stay as
+// visible assumptions, and the reply says what was assumed.
+export function quickStart(brief: Brief): {
+  readonly updates: readonly IntakeUpdate[];
+  readonly assumed: string;
+} {
+  const updates: IntakeUpdate[] = [];
+  for (const fieldId of FIELD_PRIORITY) {
+    if (fieldId === 'goal') continue;
+    const field = brief.fields[fieldId];
+    if (field.state === 'missing') updates.push({ fieldId, to: 'skipped' });
+  }
+  const assumed =
+    'I will assume the whole folder is in scope, that done means the request works, and that the project’s own checks must pass';
+  return { updates, assumed };
 }
 
 function capitalize(text: string): string {

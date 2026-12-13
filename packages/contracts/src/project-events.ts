@@ -49,6 +49,7 @@ import {
   RepositoryRefSchema,
   ThreadSchema,
   TrustPolicySchema,
+  PlanningDepthSchema,
   CommandRuleSchema,
 } from './project.js';
 
@@ -100,6 +101,10 @@ export const ProjectEventSchema = z.discriminatedUnion('type', [
   projectEvent(
     'project.trust_changed',
     z.strictObject({ trust: TrustPolicySchema }),
+  ),
+  projectEvent(
+    'project.planning_depth_changed',
+    z.strictObject({ depth: PlanningDepthSchema }),
   ),
   projectEvent(
     'project.command_rule_added',

@@ -64,6 +64,31 @@ export const CommandRuleSchema = z
   .max(200)
   .regex(/^[^\n;&|<>`$]+$/);
 
+// How much the Planner asks before it plans. Quick: only what blocks safe
+// progress, the rest assumed and shown. Guided (the default): one question
+// at a time for the Overview. Deep: every Overview question, settled before
+// any plan.
+export const PlanningDepthSchema = z.enum(['quick', 'guided', 'deep']);
+export type PlanningDepth = z.infer<typeof PlanningDepthSchema>;
+
+export const PLANNING_DEPTHS: Record<
+  PlanningDepth,
+  { label: string; note: string }
+> = {
+  quick: {
+    label: 'Quick start',
+    note: 'Skips the setup questions and plans from the goal. Assumptions show in the Overview.',
+  },
+  guided: {
+    label: 'Guided',
+    note: 'One question at a time until the Overview has a goal, scope and finish line.',
+  },
+  deep: {
+    label: 'Deep planning',
+    note: 'Every Overview question, constraints and checks included, before any plan.',
+  },
+};
+
 export const SPEND_LIMIT_MAX_USD = 1_000;
 export const SpendLimitUsdSchema = z
   .number()
@@ -78,6 +103,8 @@ export const ProjectSchema = z.strictObject({
   repository: RepositoryRefSchema.optional(),
   // Absent on projects recorded before the setting existed: 'ask'.
   trust: TrustPolicySchema.optional(),
+  // Absent on projects recorded before the setting existed: 'guided'.
+  planningDepth: PlanningDepthSchema.optional(),
   // Set while the project is archived: kept, but out of the main list.
   archivedAt: z.iso.datetime().optional(),
   // A task that reaches this much at list price is stopped. Absent: no

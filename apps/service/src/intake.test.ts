@@ -232,6 +232,109 @@ describe('intake builds the Brief', () => {
   });
 });
 
+describe('how much the Planner asks first', () => {
+  const start = async (api: Api) => {
+    const created = await api.command('/api/projects', {
+      commandId: commandId(),
+      name: 'Depth',
+    });
+    return created.project.projection.projectId;
+  };
+  const plans = (turn: Awaited<ReturnType<typeof say>>) =>
+    Object.values(turn.response.project.projection.proposals).filter(
+      (p) => p.kind === 'plan',
+    );
+
+  it('reads an answer with a work word as the answer, not a work request', async () => {
+    const api = client(testConfig());
+    const projectId = await start(api);
+    await say(api, projectId, 'A tracker for job applications');
+    await say(api, projectId, 'Only in src');
+    const turn = await say(api, projectId, 'I can add and list applications');
+    const fields = turn.response.project.projection.brief.fields;
+    expect(fields.scope).toMatchObject({
+      state: 'confirmed',
+      value: 'Only in src',
+    });
+    expect(fields.doneMeans).toMatchObject({
+      state: 'confirmed',
+      value: 'I can add and list applications',
+    });
+    expect(plans(turn)).toEqual([]);
+    expect(
+      Object.values(turn.response.project.projection.proposals).map(
+        (p) => p.kind,
+      ),
+    ).not.toContain('record_request');
+    // With the Overview settled, a work request plans as before.
+    const work = await say(api, projectId, 'Build the add form');
+    expect(plans(work)).toHaveLength(1);
+    await api.service.close();
+  });
+
+  it('quick start skips the questions, says what it assumed, and plans from the goal', async () => {
+    const api = client(testConfig());
+    const projectId = await start(api);
+    await say(api, projectId, 'A tracker for job applications');
+    const turn = await say(api, projectId, 'Quick start');
+    const projection = turn.response.project.projection;
+    expect(projection.project.planningDepth).toBe('quick');
+    expect(projection.brief.fields.scope.state).toBe('skipped');
+    expect(projection.brief.fields.doneMeans.state).toBe('skipped');
+    expect(plans(turn)).toHaveLength(1);
+    const page = MessagesPageSchema.parse(
+      (
+        await api.get(`/api/projects/${projectId}/threads/coordinator/messages`)
+      ).json(),
+    );
+    expect(page.messages.map((m) => m.body).join('\n')).toContain(
+      'I will assume the whole folder is in scope',
+    );
+    // Saying it again drafts nothing new.
+    const again = await say(api, projectId, 'just get started');
+    expect(plans(again)).toHaveLength(1);
+    expect(again.reply).toContain('nothing new is drafted');
+    await api.service.close();
+  });
+
+  it('quick start before a goal asks only for the goal, then plans', async () => {
+    const api = client(testConfig());
+    const projectId = await start(api);
+    const first = await say(api, projectId, 'skip setup');
+    expect(first.reply).toContain('what are we building');
+    const turn = await say(api, projectId, 'A tracker for job applications');
+    expect(turn.response.project.projection.brief.fields.goal.state).toBe(
+      'confirmed',
+    );
+    expect(plans(turn)).toHaveLength(1);
+    await api.service.close();
+  });
+
+  it('deep planning settles every question before a plan', async () => {
+    const api = client(testConfig());
+    const projectId = await start(api);
+    await say(api, projectId, 'A tracker for job applications');
+    const deep = await say(api, projectId, 'Deep planning');
+    expect(deep.response.project.projection.project.planningDepth).toBe('deep');
+    expect(deep.reply).toContain('Where should this work live');
+    for (const answer of ['The whole repo', 'I can add and list them']) {
+      await say(api, projectId, answer);
+    }
+    // A work request now still answers the next question (constraints).
+    const early = await say(api, projectId, 'Build it with React');
+    expect(
+      early.response.project.projection.brief.fields.constraints,
+    ).toMatchObject({ state: 'confirmed', value: 'Build it with React' });
+    expect(plans(early)).toEqual([]);
+    await say(api, projectId, 'skip');
+    const last = await say(api, projectId, 'skip');
+    expect(last.reply).toContain('The Overview is ready');
+    const work = await say(api, projectId, 'Build the add form');
+    expect(plans(work)).toHaveLength(1);
+    await api.service.close();
+  });
+});
+
 describe('Method is optional and pinned per task', () => {
   it('applies from the catalog, pins a snapshot at task start, and later overrides never change it', async () => {
     const api = client(testConfig());

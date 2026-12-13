@@ -1,6 +1,7 @@
 import {
   AGENT_ENGINES,
   PLAN_SECTIONS,
+  PLANNING_DEPTHS,
   TRUST_POLICIES,
   type ProjectEvent,
 } from '@harness/contracts';
@@ -246,6 +247,13 @@ export function buildChanges(events: readonly ProjectEvent[]): ChangeEntry[] {
             .filter(Boolean)
             .join(' · ')}`,
           target: { kind: 'agent', agentId: event.payload.agentId },
+        });
+        break;
+      case 'project.planning_depth_changed':
+        entries.push({
+          ...base,
+          kind: 'setting',
+          title: `Setup: ${PLANNING_DEPTHS[event.payload.depth].label}`,
         });
         break;
       case 'project.trust_changed':

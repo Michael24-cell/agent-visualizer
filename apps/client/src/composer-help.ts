@@ -95,8 +95,12 @@ export function suggestNext(
       'checks',
       'audience',
     ] as const;
-    const pending = order.find((id) =>
-      ['missing', 'inferred'].includes(brief.fields[id].state),
+    // At quick start only a missing goal is still asked.
+    const quick = projection.project.planningDepth === 'quick';
+    const pending = order.find(
+      (id) =>
+        (!quick || id === 'goal') &&
+        ['missing', 'inferred'].includes(brief.fields[id].state),
     );
     if (pending) {
       const field = brief.fields[pending];
