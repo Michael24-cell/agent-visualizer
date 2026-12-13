@@ -200,7 +200,13 @@ The repository is already public, so these apply now.
 - [ ] **README rewrite.** It says "Increment 2.5" and "no live provider is
       connected", and promises agents never change your working directory.
       None of those is true now.
-- [ ] **Remove the old demo path** (`demo-run.ts`, over 1,000 lines, and its routes).
+- [x] **Remove the old demo path.** `demo-run.ts` (1,082 lines), its test,
+      the `/api/workspace`, `/api/demo-runs`, `/api/simulated-runs` and
+      `/api/runs` routes, and their contracts are gone; nothing used them.
+- [ ] **Remove the old run engine** under it (about 2,000 lines: run
+      events, run projections, the runtime executor, the run event store and
+      the simulated adapter). Only its own tests use it now; the project
+      reducer still borrows its two error classes.
 - [ ] **Docs**: keep setup, MCP and architecture; archive the build briefs and
       handoffs (most of about 7,500 lines).
 - [ ] **GitHub settings**: description, topics, secret scanning, push
