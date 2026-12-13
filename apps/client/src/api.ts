@@ -2,6 +2,8 @@ import {
   CommandResponseSchema,
   FolderListingSchema,
   HeadroomSchema,
+  UsageReportSchema,
+  type UsageReport,
   type Headroom,
   MessagesPageSchema,
   PromptsPageSchema,
@@ -621,6 +623,17 @@ export async function writeBriefFile(
             : {}),
         }),
       })
+    ).json(),
+  );
+}
+
+export async function readUsage(
+  projectId: string,
+  days: number,
+): Promise<UsageReport> {
+  return UsageReportSchema.parse(
+    await (
+      await request(`/api/projects/${projectId}/usage?days=${days}`)
     ).json(),
   );
 }

@@ -179,6 +179,16 @@ const migrations: readonly Migration[] = [
         );
     `,
   },
+  {
+    // The Usage view: one project's model calls in a time window, without
+    // reading every other event on the way.
+    version: 6,
+    name: 'events-by-type-and-time',
+    sql: `
+      CREATE INDEX project_events_project_type_time_idx
+        ON project_events (project_id, type, occurred_at);
+    `,
+  },
 ];
 
 export function runMigrations(database: Database.Database): number {

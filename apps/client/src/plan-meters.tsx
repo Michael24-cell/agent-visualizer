@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type {
-  Headroom,
-  HeadroomWindow,
-  PlanHeadroom,
-} from '@harness/contracts';
-import { readHeadroom } from './api';
+import type { HeadroomWindow, PlanHeadroom } from '@harness/contracts';
+import { useHeadroom } from './use-headroom';
 import {
   ENGINE_NAMES,
   WINDOW_NAMES,
@@ -20,29 +16,6 @@ function level(left: number | undefined, limited: boolean): string {
   if (limited || left === 0) return 'is-out';
   if (left !== undefined && left <= 20) return 'is-low';
   return '';
-}
-
-function useHeadroom(): Headroom | undefined {
-  const [headroom, setHeadroom] = useState<Headroom>();
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    const load = () => {
-      if (document.visibilityState === 'hidden') return;
-      readHeadroom()
-        .then((next) => alive.current && setHeadroom(next))
-        .catch(() => undefined);
-    };
-    load();
-    const timer = setInterval(load, 60_000);
-    document.addEventListener('visibilitychange', load);
-    return () => {
-      alive.current = false;
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', load);
-    };
-  }, []);
-  return headroom;
 }
 
 function WindowRow({ window }: { readonly window: HeadroomWindow }) {
@@ -70,7 +43,7 @@ function WindowRow({ window }: { readonly window: HeadroomWindow }) {
   );
 }
 
-function PlanDetail({ plan }: { readonly plan: PlanHeadroom }) {
+export function PlanDetail({ plan }: { readonly plan: PlanHeadroom }) {
   return (
     <div className="plan-detail">
       <p className="plan-detail-name">

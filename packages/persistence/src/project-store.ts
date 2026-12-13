@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3';
 import {
+  type UsageBucket,
   CommandReceiptSchema,
   MessageSchema,
   ProjectIdSchema,
@@ -238,6 +239,39 @@ export class SqliteProjectStore {
       messages,
       ...(more && oldest !== undefined ? { olderCursor: oldest } : {}),
     };
+  }
+
+  // Model calls since `since`, added up by UTC hour, agent and model.
+  usageSince(projectId: string, since: string): UsageBucket[] {
+    const rows = this.database
+      .prepare(
+        `SELECT substr(occurred_at, 1, 13) AS hour,
+                json_extract(event_core_json, '$.payload.agentId') AS agentId,
+                json_extract(event_core_json, '$.payload.modelId') AS modelId,
+                json_extract(event_core_json, '$.payload.provider') AS provider,
+                SUM(json_extract(event_core_json, '$.payload.inputTokens')) AS inputTokens,
+                SUM(json_extract(event_core_json, '$.payload.outputTokens')) AS outputTokens,
+                COUNT(*) AS calls
+         FROM project_events
+         WHERE project_id = ?
+           AND type IN ('task.usage_reported', 'planner.usage_reported')
+           AND occurred_at >= ?
+         GROUP BY hour, agentId, modelId, provider
+         ORDER BY hour`,
+      )
+      .all(projectId, since) as {
+      hour: string;
+      agentId: string | null;
+      modelId: string;
+      provider: UsageBucket['provider'];
+      inputTokens: number;
+      outputTokens: number;
+      calls: number;
+    }[];
+    return rows.map(({ agentId, ...row }) => ({
+      ...row,
+      ...(agentId ? { agentId } : {}),
+    }));
   }
 
   // The first message after `sequence` in a room that you did not write.

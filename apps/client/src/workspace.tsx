@@ -23,6 +23,7 @@ import {
   describeSpend,
   formatUsd,
   projectSpend,
+  formatTokens,
   projectTrust,
   type MessageContext,
   type PlanSectionId,
@@ -52,6 +53,7 @@ import { ProjectDetail, type DetailItem } from './project-panel';
 import { PromptsView } from './prompts-view';
 import { InboxView, type RepeatDraft } from './inbox-view';
 import { unseenCount } from './inbox-model';
+import { UsageView } from './usage-view';
 import { roomToFollow, stagePanel } from './stage-panel';
 
 // The project screen, conversation first: the conversation fills the
@@ -64,7 +66,7 @@ const MAX_PANES = 2;
 // Panels that need more room than a column: Review's diffs, the Map.
 const WIDE_PANELS: readonly Panel[] = ['review', 'map'];
 
-type Panel = DetailItem | 'review' | 'map' | 'prompts' | 'inbox';
+type Panel = DetailItem | 'review' | 'map' | 'prompts' | 'inbox' | 'usage';
 
 function targetName(target: LiveTarget): string {
   return target.kind === 'agent' ? target.agent.name : 'Planner';
@@ -293,6 +295,11 @@ export function Workspace({
       id: 'inbox',
       label: 'Inbox',
       note: inboxNote(project),
+    },
+    {
+      id: 'usage',
+      label: 'Usage',
+      note: usageNote(project),
     },
   ];
   // Everything else, a click further away.
@@ -717,6 +724,25 @@ export function Workspace({
           />
         </aside>
       ) : null}
+      {detail === 'usage' ? (
+        <aside className="detail detail-usage" aria-label="Usage">
+          <header className="detail-header">
+            <strong>Usage</strong>
+            <button
+              type="button"
+              className="pane-close"
+              aria-label="Close Usage"
+              onClick={() => openPanel(undefined)}
+            >
+              ×
+            </button>
+          </header>
+          <UsageView
+            project={project}
+            onOpenAgent={(agentId) => show(agentId)}
+          />
+        </aside>
+      ) : null}
       {detail === 'inbox' ? (
         <aside className="detail detail-inbox" aria-label="Inbox">
           <header className="detail-header">
@@ -746,7 +772,8 @@ export function Workspace({
       detail !== 'review' &&
       detail !== 'map' &&
       detail !== 'prompts' &&
-      detail !== 'inbox' ? (
+      detail !== 'inbox' &&
+      detail !== 'usage' ? (
         <ProjectDetail
           item={detail}
           artifact={artifact}
@@ -764,6 +791,13 @@ export function Workspace({
       ) : null}
     </div>
   );
+}
+
+function usageNote(project: ProjectResponse): string {
+  const tokens = projectSpend(project.projection).total.tokens;
+  return tokens
+    ? `${formatTokens(tokens)} tokens so far`
+    : 'no model calls yet';
 }
 
 function inboxNote(project: ProjectResponse): string {

@@ -23,6 +23,8 @@ import {
   MessagesQuerySchema,
   PromptsPageSchema,
   CreateScheduleCommandSchema,
+  UsageQuerySchema,
+  UsageReportSchema,
   ScheduleActionCommandSchema,
   InboxSeenCommandSchema,
   ScheduleIdSchema,
@@ -589,6 +591,19 @@ export function registerProjectRoutes(
         .send(CommandResponseSchema.parse(result.value));
     },
   );
+
+  service.get('/api/projects/:projectId/usage', async (request, reply) => {
+    const params = ProjectParams.safeParse(request.params);
+    const query = UsageQuerySchema.safeParse(request.query);
+    if (!params.success || !query.success) {
+      return reply.code(400).send(invalid('usage query'));
+    }
+    const result = handle(() =>
+      projects.usage(params.data.projectId, query.data),
+    );
+    if (!result.ok) return reply.code(result.status).send(result.body);
+    return UsageReportSchema.parse(result.value);
+  });
 
   service.post('/api/projects/:projectId/schedules', async (request, reply) => {
     const params = ProjectParams.safeParse(request.params);

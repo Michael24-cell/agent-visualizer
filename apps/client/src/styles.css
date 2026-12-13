@@ -7869,6 +7869,195 @@ button.change-title:hover {
   display: grid;
   overflow: auto;
 }
+/* Usage: plan limits, tokens per day, who used them. */
+.usage-view {
+  --usage-claude: #3d9fd6;
+  --usage-chatgpt: #d4813e;
+  --usage-other: #8d7fe0;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 14px 20px;
+}
+.usage-section {
+  margin-top: 16px;
+}
+.usage-section h3 {
+  margin: 0 0 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.usage-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.usage-ranges {
+  display: flex;
+  gap: 2px;
+}
+.usage-ranges button {
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.usage-ranges button[aria-pressed='true'] {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+.usage-total {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.usage-total strong {
+  color: var(--text);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.usage-note {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.usage-chart {
+  margin: 10px 0 0;
+}
+.usage-readout {
+  min-height: 1.45em;
+  margin: 0 0 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.usage-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.usage-chart g:focus {
+  outline: none;
+}
+.usage-chart g:focus-visible .usage-hit,
+.usage-chart g.is-focus .usage-hit {
+  fill: rgba(255, 255, 255, 0.05);
+}
+.usage-hit {
+  fill: transparent;
+}
+.usage-baseline {
+  stroke: var(--hairline);
+}
+.usage-axis {
+  fill: var(--text-muted);
+  font-size: 9px;
+}
+.usage-bar.kind-claude,
+.usage-swatch.kind-claude {
+  fill: var(--usage-claude);
+  background: var(--usage-claude);
+}
+.usage-bar.kind-chatgpt,
+.usage-swatch.kind-chatgpt {
+  fill: var(--usage-chatgpt);
+  background: var(--usage-chatgpt);
+}
+.usage-bar.kind-other,
+.usage-swatch.kind-other {
+  fill: var(--usage-other);
+  background: var(--usage-other);
+}
+.usage-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.usage-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.usage-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+.usage-days {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.usage-days summary {
+  cursor: pointer;
+}
+.usage-table {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.usage-table th,
+.usage-table td {
+  padding: 5px 4px;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--text-secondary);
+  font-weight: 400;
+  text-align: right;
+}
+.usage-table th:first-child {
+  color: var(--text);
+  text-align: left;
+}
+.usage-table thead th {
+  color: var(--text-muted);
+}
+.usage-tasks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.usage-task {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.usage-task-title {
+  color: var(--text);
+  font-size: 13px;
+}
+.usage-task:hover .usage-task-title {
+  text-decoration: underline;
+}
+@media (forced-colors: active) {
+  .usage-bar {
+    fill: CanvasText;
+  }
+}
+
 /* Inbox: what finished, and work that repeats. */
 .inbox-view {
   min-width: 0;

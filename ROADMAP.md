@@ -159,10 +159,14 @@ each thing, nothing on screen that does not help you decide or act.
       happens once on the next start. The Inbox lists finished work newest
       first, marks what arrived since you last looked, and holds the
       repeating list with pause, resume and remove.
-- [ ] **Usage.** One view: tokens and cost over time, per agent and per
-      task, with the limit marked. Today it is a chip on each pane, and
-      tasks done by Claude Code or Codex record no usage at all; read it
-      from their own session logs on this computer.
+- [x] **Usage.** One panel: each plan's 5-hour and weekly limits, tokens
+      per day for 7, 14 or 30 days stacked by plan (Claude, ChatGPT,
+      other), who used them (agents and the Planner), and the heaviest
+      tasks. Added up in the database by hour from the usage records, and
+      refreshed at most every 4 seconds while work runs.
+- [ ] **Usage from outside tools.** Tasks done in Claude Code or Codex
+      themselves record no usage yet; read it from their session logs on
+      this computer.
 - [ ] **Edit artifacts and the plan cleanly.** Edit in place, see what
       changed and who changed it (you or an agent), undo an edit.
 - [ ] **Rules it learns.** When an agent learns how something works ("this

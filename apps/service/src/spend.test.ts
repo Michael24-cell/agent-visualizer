@@ -200,3 +200,44 @@ describe("the Planner's spend", () => {
     expect(spend.total.usd).toBeCloseTo(0.011, 6);
   });
 });
+
+describe('usage over time', () => {
+  it('adds up model calls by hour and agent, matching the task totals', async () => {
+    const { runTask, service, projectId } = setup(3);
+    const task = await runTask();
+    const report = service.usage(projectId, { days: 14 });
+    expect(report.buckets).toHaveLength(1);
+    const bucket = report.buckets[0]!;
+    expect(bucket).toMatchObject({
+      agentId: task.agentId,
+      modelId: 'claude-sonnet-5',
+      provider: 'anthropic',
+      inputTokens: 300_000,
+      outputTokens: 30_000,
+      calls: 3,
+    });
+    expect(bucket.hour).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}$/);
+    // Usage older than the window is left out.
+    expect(
+      service.usage(projectId, { days: 1 }).buckets.length,
+    ).toBeLessThanOrEqual(1);
+  });
+
+  it('reads only the usage events, by index', () => {
+    const root = mkdtempSync(join(tmpdir(), 'visual-agent-usage-plan-'));
+    temporaryDirectories.push(root);
+    const database = openHarnessDatabase(join(root, 'test.db')).database;
+    const plan = database
+      .prepare(
+        `EXPLAIN QUERY PLAN
+         SELECT COUNT(*) FROM project_events
+         WHERE project_id = ?
+           AND type IN ('task.usage_reported', 'planner.usage_reported')
+           AND occurred_at >= ?`,
+      )
+      .all('project_x', '2026-01-01') as { detail: string }[];
+    expect(plan.map((row) => row.detail).join(' ')).toContain(
+      'project_events_project_type_time_idx',
+    );
+  });
+});

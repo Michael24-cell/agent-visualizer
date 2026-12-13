@@ -35,8 +35,8 @@ describe('persistence foundation', () => {
     const databasePath = join(directory, 'test.db');
 
     const firstConnection = openHarnessDatabase(databasePath);
-    expect(firstConnection.migrationCount).toBe(5);
-    expect(runMigrations(firstConnection.database)).toBe(5);
+    expect(firstConnection.migrationCount).toBe(6);
+    expect(runMigrations(firstConnection.database)).toBe(6);
 
     const record = {
       id: 'increment-0',
@@ -47,7 +47,7 @@ describe('persistence foundation', () => {
     firstConnection.close();
 
     const secondConnection = openHarnessDatabase(databasePath);
-    expect(getMigrationCount(secondConnection.database)).toBe(5);
+    expect(getMigrationCount(secondConnection.database)).toBe(6);
     expect(getFoundationRecord(secondConnection.database, record.id)).toEqual(
       record,
     );
@@ -81,6 +81,7 @@ describe('increment 2.6 migration safety', () => {
 
     // Roll the schema back to version 2 so the 2.6 migration runs for real.
     seeded.database.exec(`
+      DELETE FROM schema_migrations WHERE version = 6;
       DELETE FROM schema_migrations WHERE version = 5;
       DROP TABLE project_purges;
       DELETE FROM schema_migrations WHERE version = 4;
@@ -94,8 +95,8 @@ describe('increment 2.6 migration safety', () => {
     seeded.close();
 
     const upgraded = openHarnessDatabase(databasePath);
-    expect(upgraded.migrationCount).toBe(5);
-    expect(runMigrations(upgraded.database)).toBe(5);
+    expect(upgraded.migrationCount).toBe(6);
+    expect(runMigrations(upgraded.database)).toBe(6);
     const after = new SqliteEventStore(upgraded.database);
     expect(JSON.stringify(after.listEvents(ids.runId))).toBe(eventsBefore);
     expect(JSON.stringify(after.getProjection(ids.runId))).toBe(

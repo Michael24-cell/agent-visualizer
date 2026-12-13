@@ -46,6 +46,8 @@ import {
   type MessagesQuery,
   type BriefFileStatus,
   type CreateScheduleCommand,
+  type UsageQuery,
+  type UsageReport,
   type ScheduleActionCommand,
   type InboxSeenCommand,
   ScheduleIdSchema,
@@ -3521,6 +3523,15 @@ export class ProjectService {
       );
       return batch.commit();
     });
+  }
+
+  // What the project's model calls used over the last `days` days.
+  usage(projectId: ProjectId, query: UsageQuery): UsageReport {
+    this.requireProjection(projectId);
+    const since = new Date(
+      Date.parse(this.now()) - query.days * 86_400_000,
+    ).toISOString();
+    return { since, buckets: this.store.usageSince(projectId, since) };
   }
 
   // --- Work that repeats ----------------------------------------------------
