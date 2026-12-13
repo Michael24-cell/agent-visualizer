@@ -208,6 +208,11 @@ export function commandErrorStatus(code: CommandErrorCode): number {
 // that a forgotten one is easy to find.
 const MAX_SCHEDULES = 20;
 
+// "Every day at 9:00 AM" reads "every day at 9:00 AM" mid-sentence.
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
 function safe(value: string): string {
   return value.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 100);
 }
@@ -3724,7 +3729,7 @@ export class ProjectService {
     const messageId = batch.post(
       thread,
       systemAuthor,
-      `Repeat (${describeCadence(schedule.cadence).toLowerCase()}): ${schedule.objective}`,
+      `Repeat (${lowerFirst(describeCadence(schedule.cadence))}): ${schedule.objective}`,
     );
     this.buildReply(
       batch,
