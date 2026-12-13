@@ -197,9 +197,9 @@ The repository is already public, so these apply now.
 
 - [x] **Dependencies**: `npm audit` clean (2026-12-02).
 - [x] **License.** MIT.
-- [ ] **README rewrite.** It says "Increment 2.5" and "no live provider is
-      connected", and promises agents never change your working directory.
-      None of those is true now.
+- [x] **README rewrite.** Leads with the plans you already have; covers
+      Rules, check-ins, Usage (cached input on its own) and how agent text
+      is kept as data; lists what is still missing.
 - [x] **Remove the old demo path.** `demo-run.ts` (1,082 lines), its test,
       the `/api/workspace`, `/api/demo-runs`, `/api/simulated-runs` and
       `/api/runs` routes, and their contracts are gone; nothing used them.

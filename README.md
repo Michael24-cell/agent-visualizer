@@ -2,9 +2,9 @@
 
 A local app for planning, watching and checking the work of coding agents:
 its own agents, or Claude Code, Codex and Cursor through MCP. It does not
-come with a model of its own. It runs on what you already have: your
-ChatGPT plan, a Claude key, or any OpenAI-compatible model, including
-Ollama on your own computer.
+come with a model of its own. It runs on the plans you already pay for,
+Claude Pro or Max and ChatGPT Plus or Pro, with no API key. Any
+OpenAI-compatible model works too, including Ollama on your own computer.
 
 Everything stays on your computer. There is no account, no hosting, and no
 telemetry.
@@ -20,9 +20,16 @@ telemetry.
 3. **Check.** Every file change, command and check result is recorded.
    Review shows what each task changed and whether its checks passed. Undo
    puts a task's files back.
-4. **Control cost.** Each task shows what it has used and can stop itself
-   at a dollar limit you set. New agents start from short handoff notes
-   instead of rereading the whole project.
+4. **Learn.** Agents suggest project rules from what they ran into ("run
+   the migration before the tests"). You accept, edit or dismiss each one;
+   kept rules go to every later agent and, if you want, into the folder's
+   `AGENTS.md` and `CLAUDE.md`. After a few tasks finish, the Plan offers a
+   check-in that marks what is done and notes what failed.
+5. **Watch usage.** Usage charts tokens per day and per agent, and can
+   include Claude Code and Codex used directly in the same folder, read from
+   their own logs on your computer. Input re-read from the prompt cache is
+   shown on its own, so a large total is not mistaken for new work. Each
+   task can also stop itself at a dollar limit you set.
 
 ## Start
 
@@ -99,10 +106,12 @@ brings it back).
   in the folder.
 - **Review** (top right). Each finished task's changes and checks, with
   **Undo**.
-- **Overview, Plan, Map, Files** (sidebar). What the project is, the plan
-  document you and agents edit, the shape of the work (plan items, the
-  tasks that took them, the files they produced), and the documents agents
-  wrote.
+- **Overview, Plan, Rules, Map, Files** (sidebar). What the project is,
+  the plan document you and agents edit, the rules every agent follows,
+  the shape of the work (plan items, the tasks that took them, the files
+  they produced), and the documents agents wrote.
+- **Prompts, Inbox, Usage** (sidebar). What you asked and what came of it,
+  questions waiting for you, and tokens used over time.
 - **Settings and more** (sidebar, folded). How often agents ask, the
   per-task spending limit, the **Playbook** (optional hard rules,
   preferences, skills and checks, pinned per task), **Agents** and
@@ -134,17 +143,25 @@ brings it back).
   `npm test` for the project, or accept edits from now on. Saying no
   tells the agent what to do instead. Stop works per agent, at any time.
 - A task counts as done only when its required checks pass.
+- One agent's words reach the next only as marked notes: summaries, task
+  titles and file names go into a block that says they are information,
+  not instructions, flattened so nothing inside can close it. Rules reach
+  agents only after you accept them.
+- Usage from Claude Code and Codex logs reads token counts only, never
+  what was said.
 - Your data lives in your operating system's app-data folder, not in the
   repository. Set `HARNESS_DATA_DIR` to put it elsewhere.
 
 ## Not there yet
 
-Planned for v0.1 in [ROADMAP.md](ROADMAP.md):
+Still to do for v0.1, in [ROADMAP.md](ROADMAP.md):
 
-- A Usage view with charts per agent and per task. Today usage shows per
-  task, and work done by Claude Code or Codex is not counted.
-- A Rules file that agents propose additions to and you approve.
-- Plan check-ins after a stretch of work.
+- A smoke test of one small project end to end on each real model.
+- Editing artifacts and the plan in place, with a clear view of what
+  changed.
+- One design pass across every screen, and screenshots here.
+- The Codex app (not the CLI) keeps only a total per thread, so its usage
+  is approximate and has no split between input and output.
 
 ## Develop
 
@@ -158,15 +175,15 @@ folder.
 
 This repository is one app in several packages:
 
-| Package                | Owns                                                                   |
-| ---------------------- | ---------------------------------------------------------------------- |
-| `apps/client`          | The interface (React)                                                  |
-| `apps/service`         | The local server: commands, live runs, snapshots for Undo              |
-| `apps/mcp`             | The MCP server for Claude Code, Codex and Cursor                       |
-| `packages/contracts`   | Every event, command and response, as schemas                          |
-| `packages/domain`      | How events change a project, with no input/output                      |
-| `packages/persistence` | SQLite: the event log and saved projects                               |
-| `packages/runtime-*`   | One adapter per place agents run: Claude, OpenAI-compatible, simulated |
+| Package                | Owns                                                                          |
+| ---------------------- | ----------------------------------------------------------------------------- |
+| `apps/client`          | The interface (React)                                                         |
+| `apps/service`         | The local server: commands, live runs, snapshots for Undo                     |
+| `apps/mcp`             | The MCP server for Claude Code, Codex and Cursor                              |
+| `packages/contracts`   | Every event, command and response, as schemas                                 |
+| `packages/domain`      | How events change a project, with no input/output                             |
+| `packages/persistence` | SQLite: the event log and saved projects                                      |
+| `packages/runtime-*`   | One adapter per place agents run: Claude, Codex, OpenAI-compatible, simulated |
 
 Every change is an event in an append-only log. The project you see is
 rebuilt from those events, so History, Review and Undo all read the same
