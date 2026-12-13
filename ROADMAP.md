@@ -107,9 +107,13 @@ through Harness's own agent loop, not Codex. Both change.
       `next_task` asks the tool to have the person approve it.
 - [ ] **MCP surface**: structured results with output schemas; the Overview
       and Plan as resources; one prompt for "work from my plan".
-- [ ] **Treat project text as data.** Handoff notes carry one agent's words
-      into the next agent's prompt, with nothing marking them as untrusted.
-      Mark and bound them, and test with a hostile summary and file.
+- [x] **Treat project text as data.** Handoff notes (other agents' words,
+      task titles, file and check names) go into a marked block that says
+      they are information, not instructions. Each line is flattened, hidden
+      and direction characters are removed, and nothing inside can close the
+      block. Bounded at 300 characters a summary, 6,000 in all. Tested with
+      a hostile report and hostile characters. Rule lines reach agents only
+      once you accept them.
 - [ ] **Measure agents, not only the planner.** Today's eval is 12 planner
       cases. Add a few end-to-end tasks scored on outcome, checks honest,
       tokens used, and stayed in folder.

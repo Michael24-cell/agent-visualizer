@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
-import type { AgentTask } from '@harness/contracts';
+import { notesBlock, type AgentTask } from '@harness/contracts';
 import { lineDiff } from '@harness/runtime-openai';
 import { git, gitReason } from './review.js';
 
@@ -191,8 +191,6 @@ export function outsideBrief(
     items.length
       ? `${label}:\n${items.map((item) => `- ${item}`).join('\n')}\n\n`
       : '';
-  const notes = (label: string, items: readonly string[]) =>
-    items.length ? `${label}:\n${items.join('\n')}\n\n` : '';
   return (
     `Task: ${task.title}\n\n${task.objective}\n\n` +
     `Project: ${context.projectName}\nFolder: ${context.folder}\n\n` +
@@ -201,8 +199,11 @@ export function outsideBrief(
       'Project rules (learned from earlier work; follow them)',
       context.rules ?? [],
     ) +
-    notes('Done before this (what you build on)', context.upstream) +
-    notes('Recently finished elsewhere in this project', context.recent ?? []) +
+    notesBlock('Done before this (what you build on)', context.upstream) +
+    notesBlock(
+      'Recently finished elsewhere in this project',
+      context.recent ?? [],
+    ) +
     list('Scope', task.scope) +
     list('Expected outputs', task.expectedOutputs) +
     list('Checks that must pass', task.requiredChecks) +

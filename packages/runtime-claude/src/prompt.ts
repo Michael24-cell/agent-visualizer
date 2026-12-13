@@ -1,4 +1,8 @@
-import type { AgentTask, MethodDefinition } from '@harness/contracts';
+import {
+  notesBlock,
+  type AgentTask,
+  type MethodDefinition,
+} from '@harness/contracts';
 
 // What a live agent is told about its task. Kept plain so the same text
 // can be shown to the user as "what the agent was asked".
@@ -6,12 +10,6 @@ import type { AgentTask, MethodDefinition } from '@harness/contracts';
 function list(label: string, items: readonly string[]): string {
   if (items.length === 0) return '';
   return `${label}:\n${items.map((item) => `- ${item}`).join('\n')}\n\n`;
-}
-
-// Notes on finished work, one block per task (several lines each).
-function notes(label: string, items: readonly string[]): string {
-  if (items.length === 0) return '';
-  return `${label}:\n${items.join('\n')}\n\n`;
 }
 
 export interface TaskCatchUp {
@@ -32,8 +30,8 @@ export function buildTaskPrompt(
     list('Scope', task.scope) +
     list('Expected outputs', task.expectedOutputs) +
     list('Checks that must pass', task.requiredChecks) +
-    notes('Done before this (what you build on)', upstream) +
-    notes('Recently finished elsewhere in this project', recent) +
+    notesBlock('Done before this (what you build on)', upstream) +
+    notesBlock('Recently finished elsewhere in this project', recent) +
     (upstream.length || recent.length
       ? 'These notes say what earlier work changed; read the files only where you need the detail.\n\n'
       : '') +

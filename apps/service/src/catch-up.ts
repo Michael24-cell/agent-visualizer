@@ -1,4 +1,5 @@
 import {
+  asData,
   withoutRuleLines,
   type AgentTask,
   type ProjectProjection,
@@ -80,20 +81,23 @@ export function handoffNote(
     .sort((a, b) => a.startedAtSequence - b.startedAtSequence)) {
     latest.set(check.name, check.state);
   }
-  const lines = [`${task.title} (${who}, ${task.state})`];
+  // Titles, file and check names can come from agents or the folder:
+  // each is flattened to one line so none can start a line of its own.
+  const lines = [`${asData(task.title)} (${asData(who)}, ${task.state})`];
   if (summary) lines.push(`  ${clip(summary, SUMMARY_MAX)}`);
   if (files.length) {
     const more = files.length - FILES_SHOWN;
     lines.push(
-      `  Changed: ${files.slice(0, FILES_SHOWN).join(', ')}${more > 0 ? ` and ${more} more` : ''}`,
+      `  Changed: ${files.slice(0, FILES_SHOWN).map(asData).join(', ')}${more > 0 ? ` and ${more} more` : ''}`,
     );
   }
   if (latest.size) {
     lines.push(
-      `  Checks: ${[...latest].map(([name, state]) => `${name} ${state}`).join(', ')}`,
+      `  Checks: ${[...latest].map(([name, state]) => `${asData(name)} ${state}`).join(', ')}`,
     );
   }
-  if (undone.size) lines.push(`  Undone since: ${[...undone].join(', ')}`);
+  if (undone.size)
+    lines.push(`  Undone since: ${[...undone].map(asData).join(', ')}`);
   return lines.join('\n');
 }
 

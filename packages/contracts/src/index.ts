@@ -41,4 +41,5 @@ export * from './prompts.js';
 export * from './plan-check-in.js';
 export * from './rules.js';
 export * from './schedule.js';
+export * from './untrusted.js';
 export * from './usage.js';
