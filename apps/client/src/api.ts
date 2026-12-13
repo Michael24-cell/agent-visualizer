@@ -633,10 +633,13 @@ export async function writeBriefFile(
 export async function readUsage(
   projectId: string,
   days: number,
+  outside = false,
 ): Promise<UsageReport> {
   return UsageReportSchema.parse(
     await (
-      await request(`/api/projects/${projectId}/usage?days=${days}`)
+      await request(
+        `/api/projects/${projectId}/usage?days=${days}${outside ? '&outside=1' : ''}`,
+      )
     ).json(),
   );
 }

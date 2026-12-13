@@ -8702,3 +8702,15 @@ button.change-title:hover {
     border-color: Highlight;
   }
 }
+.usage-outside {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+.usage-outside input {
+  accent-color: var(--cyan);
+}

@@ -164,9 +164,12 @@ each thing, nothing on screen that does not help you decide or act.
       other), who used them (agents and the Planner), and the heaviest
       tasks. Added up in the database by hour from the usage records, and
       refreshed at most every 4 seconds while work runs.
-- [ ] **Usage from outside tools.** Tasks done in Claude Code or Codex
-      themselves record no usage yet; read it from their session logs on
-      this computer.
+- [x] **Usage from outside tools.** Opt in on the Usage panel to add
+      Claude Code and Codex used directly in the project's folder, read from
+      their own records here (token counts only). Claude Code and the Codex
+      CLI are exact; the Codex app keeps one total per conversation, shown on
+      the day it was last used. Files are read once, then from where they
+      ended (a 106 MB log folder: 0.3 s first, 1 ms after).
 - [ ] **Edit artifacts and the plan cleanly.** Edit in place, see what
       changed and who changed it (you or an agent), undo an edit.
 - [x] **Rules it learns.** An agent that learns how something works ends

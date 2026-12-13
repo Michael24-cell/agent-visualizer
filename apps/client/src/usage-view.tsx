@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  OUTSIDE_TOOL_NAMES,
   describeSpend,
   formatTokens,
   projectSpend,
@@ -44,6 +45,13 @@ export function UsageView({
 }) {
   const projectId = project.projection.projectId;
   const [days, setDays] = useState<(typeof RANGES)[number]>(14);
+  const folder = project.projection.project.repository?.path;
+  // Reading Claude Code's and Codex's own records is your choice; it is
+  // remembered in this browser.
+  const [outside, setOutside] = useState(
+    () => localStorage.getItem(OUTSIDE_KEY) === '1',
+  );
+  const withOutside = outside && Boolean(folder);
   const [report, setReport] = useState<UsageReport>();
   const [failed, setFailed] = useState(false);
   const headroom = useHeadroom();
@@ -55,12 +63,12 @@ export function UsageView({
   // A new range or project loads at once; only live updates wait.
   const loadedFor = useRef('');
   useEffect(() => {
-    const key = `${projectId}:${days}`;
+    const key = `${projectId}:${days}:${String(withOutside)}`;
     const fresh = loadedFor.current !== key;
     loadedFor.current = key;
     let active = true;
     const load = () =>
-      readUsage(projectId, days)
+      readUsage(projectId, days, withOutside)
         .then((next) => {
           if (!active) return;
           lastLoad.current = Date.now();
@@ -76,7 +84,7 @@ export function UsageView({
       active = false;
       clearTimeout(timer);
     };
-  }, [projectId, days, sequence]);
+  }, [projectId, days, sequence, withOutside]);
 
   const allTime = useMemo(
     () => projectSpend(project.projection).total,
@@ -142,6 +150,33 @@ export function UsageView({
             <DayChart days={daily} />
           </>
         )}
+        <label className="usage-outside">
+          <input
+            type="checkbox"
+            checked={withOutside}
+            disabled={!folder}
+            onChange={(event) => {
+              setOutside(event.target.checked);
+              localStorage.setItem(
+                OUTSIDE_KEY,
+                event.target.checked ? '1' : '0',
+              );
+            }}
+          />
+          <span>
+            Include Claude Code and Codex used directly in this folder
+          </span>
+        </label>
+        {withOutside && report?.outside ? (
+          <p className="usage-note">
+            {outsideFound(report.outside)} Read from their records on this
+            computer: token counts only, never what was said.
+          </p>
+        ) : !folder ? (
+          <p className="usage-note">
+            Attach a folder to include Claude Code and Codex used there.
+          </p>
+        ) : null}
       </section>
 
       {agents.length ? (
@@ -159,7 +194,7 @@ export function UsageView({
               {agents.map((agent) => (
                 <tr key={agent.id}>
                   <th scope="row">
-                    {agent.id === 'planner' ? (
+                    {agent.id === 'planner' || agent.id.startsWith('tool:') ? (
                       agent.name
                     ) : (
                       <button
@@ -216,6 +251,20 @@ export function UsageView({
 
 // Stacked bars, one per day, by plan. Hovering or focusing a day reads it
 // out above the chart; the same numbers are in the table beneath.
+const OUTSIDE_KEY = 'harness.usage.outside';
+
+function outsideFound(tools: NonNullable<UsageReport['outside']>): string {
+  const parts = tools.map(({ tool, sessions }) =>
+    sessions
+      ? `${OUTSIDE_TOOL_NAMES[tool]}: ${sessions} session${sessions === 1 ? '' : 's'}`
+      : `${OUTSIDE_TOOL_NAMES[tool]}: none here`,
+  );
+  const approximate = tools.some((tool) => tool.approximate)
+    ? ' The Codex app keeps one total per conversation, so those count on the day it was last used.'
+    : '';
+  return `${parts.join(' · ')}.${approximate}`;
+}
+
 function DayChart({ days }: { days: readonly UsageDay[] }) {
   const [focus, setFocus] = useState<number>();
   const max = Math.max(1, ...days.map((day) => day.total));

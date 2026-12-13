@@ -46,7 +46,6 @@ import {
   type MessagesQuery,
   type BriefFileStatus,
   type CreateScheduleCommand,
-  type UsageQuery,
   type UsageReport,
   type ScheduleActionCommand,
   type InboxSeenCommand,
@@ -189,6 +188,7 @@ import {
   headCommit,
   outsideBrief,
 } from './outside.js';
+import { OutsideUsageReader } from './outside-usage.js';
 
 export class ProjectCommandError extends Error {
   constructor(
@@ -411,6 +411,8 @@ const systemAuthor: MessageAuthor = { role: 'system', source: 'service' };
 export interface ProjectServiceOptions {
   // Injectable clock so tests can pin timestamps.
   readonly now?: () => string;
+  // Where Claude Code and Codex keep their records (the home directory).
+  readonly toolsHome?: string;
   // Where attachable folders live (defaults to the home directory).
   readonly folders?: FolderOptions;
   // Replies land in the same transaction as the user's message (inline) or
@@ -523,6 +525,7 @@ export class ProjectService {
   private recheckPlan?: (engine: PlanEngine) => Promise<Headroom>;
   private planner: ModelPlanner | undefined;
   private readonly snapshots: Snapshots | undefined;
+  private readonly outsideUsage: OutsideUsageReader;
   // Live runs by task id, and the permission waits they are paused on.
   private readonly liveRuns = new Map<
     string,
@@ -556,6 +559,7 @@ export class ProjectService {
       options.runner ?? ((input, sink) => runLiveTask(input, sink, frames));
     this.planner = options.planner;
     this.snapshots = options.snapshots;
+    this.outsideUsage = new OutsideUsageReader(options.toolsHome);
   }
 
   private runtimeInfo(): RuntimeInfo {
@@ -3546,12 +3550,23 @@ export class ProjectService {
   }
 
   // What the project's model calls used over the last `days` days.
-  usage(projectId: ProjectId, query: UsageQuery): UsageReport {
-    this.requireProjection(projectId);
+  usage(
+    projectId: ProjectId,
+    query: { readonly days: number; readonly outside?: boolean },
+  ): UsageReport {
+    const projection = this.requireProjection(projectId);
     const since = new Date(
       Date.parse(this.now()) - query.days * 86_400_000,
     ).toISOString();
-    return { since, buckets: this.store.usageSince(projectId, since) };
+    const buckets = this.store.usageSince(projectId, since);
+    const folder = projection.project.repository?.path;
+    if (!query.outside || !folder) return { since, buckets };
+    const outside = this.outsideUsage.read(folder, new Date(since));
+    return {
+      since,
+      buckets: [...buckets, ...outside.buckets],
+      outside: outside.tools,
+    };
   }
 
   // --- Work that repeats ----------------------------------------------------

@@ -1,5 +1,7 @@
 import {
+  OUTSIDE_TOOL_NAMES,
   spendOf,
+  type OutsideTool,
   type ProjectResponse,
   type Spend,
   type UsageBucket,
@@ -103,7 +105,8 @@ export function usageByAgent(
 ): AgentUsage[] {
   const groups = new Map<string, UsageBucket[]>();
   for (const bucket of report.buckets) {
-    const id = bucket.agentId ?? 'planner';
+    const id =
+      bucket.agentId ?? (bucket.tool ? `tool:${bucket.tool}` : 'planner');
     const list = groups.get(id) ?? [];
     list.push(bucket);
     groups.set(id, list);
@@ -114,7 +117,9 @@ export function usageByAgent(
       name:
         id === 'planner'
           ? 'Planner'
-          : (project.projection.agents[id]?.name ?? 'Removed agent'),
+          : id.startsWith('tool:')
+            ? `${OUTSIDE_TOOL_NAMES[id.slice(5) as OutsideTool]}, outside Harness`
+            : (project.projection.agents[id]?.name ?? 'Removed agent'),
       tokens: buckets.reduce((sum, bucket) => sum + tokensOf(bucket), 0),
       calls: buckets.reduce((sum, bucket) => sum + bucket.calls, 0),
       spend: spendOf(totalsByModel(buckets)),

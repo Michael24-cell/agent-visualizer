@@ -26,6 +26,25 @@ export function openHarnessDatabase(databasePath: string): HarnessDatabase {
   };
 }
 
+// Rows from another program's SQLite file, opened read-only so nothing in
+// it can change. Undefined when the file is missing or cannot be read.
+export function readOtherDatabase<T>(
+  path: string,
+  sql: string,
+  params: readonly unknown[],
+): T[] | undefined {
+  let database: Database.Database | undefined;
+  try {
+    database = new Database(path, { readonly: true, fileMustExist: true });
+    database.pragma('query_only = ON');
+    return database.prepare(sql).all(...params) as T[];
+  } catch {
+    return undefined;
+  } finally {
+    database?.close();
+  }
+}
+
 export function saveFoundationRecord(
   database: Database.Database,
   record: FoundationRecord,

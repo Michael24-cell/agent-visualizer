@@ -73,4 +73,32 @@ describe('usage', () => {
       'Big one',
     ]);
   });
+
+  it('lists Claude Code and Codex used outside Harness as their own rows', () => {
+    const withTools: UsageReport = {
+      ...report,
+      buckets: [
+        ...report.buckets,
+        {
+          hour: hourOf(yesterday),
+          tool: 'claude-code',
+          modelId: 'claude-opus-5-5',
+          provider: 'anthropic',
+          inputTokens: 5_000,
+          outputTokens: 100,
+          calls: 3,
+        },
+      ],
+    };
+    expect(
+      usageByAgent(withTools, project).map((row) => [row.id, row.name]),
+    ).toEqual([
+      ['tool:claude-code', 'Claude Code, outside Harness'],
+      ['agent_a', 'Scout'],
+      ['planner', 'Planner'],
+    ]);
+    expect(dailyUsage(withTools, 14, now).at(-2)!.byKind.claude).toBe(
+      5_100 + 1_200,
+    );
+  });
 });
