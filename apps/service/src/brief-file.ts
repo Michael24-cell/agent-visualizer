@@ -70,6 +70,34 @@ export function readBriefFile(folder: string, path: string): BriefFileState {
   }
 }
 
+// A Markdown file's text, for files Harness edits only in part (the rules
+// block in AGENTS.md). Large files are refused rather than read whole.
+const TEXT_FILE_MAX_BYTES = 512 * 1024;
+
+export function readFolderText(
+  folder: string,
+  path: string,
+): { exists: false } | { exists: true; text: string; digest: string } {
+  const { full } = placeOf(folder, path);
+  try {
+    const stat = lstatSync(full);
+    if (stat.isSymbolicLink() || !stat.isFile())
+      throw new BriefFileError('Something other than a file is at that path.');
+    if (stat.size > TEXT_FILE_MAX_BYTES)
+      throw new BriefFileError(`${path} is too large to edit here.`);
+    const bytes = readFileSync(full);
+    return {
+      exists: true,
+      text: bytes.toString('utf8'),
+      digest: digestOf(bytes),
+    };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+      return { exists: false };
+    throw error;
+  }
+}
+
 // Writes the whole file at once: a temporary file beside it, then a rename,
 // so a reader never sees half an Overview.
 export function writeBriefFile(

@@ -56,6 +56,11 @@ import {
   RULES_PROPOSED_MAX,
   activeRules,
   extractRuleProposals,
+  applyRulesBlock,
+  renderRulesBlock,
+  RULES_FILE_TARGETS,
+  type RulesFileStatus,
+  type WriteRulesFileCommand,
   ruleKey,
   type AddRuleCommand,
   type RuleActionCommand,
@@ -161,6 +166,8 @@ import { renderBrief } from './brief.js';
 import {
   BriefFileError,
   readBriefFile,
+  readFolderText,
+  digestOf,
   writeBriefFile as writeBriefFileAt,
 } from './brief-file.js';
 import { catchUp } from './catch-up.js';
@@ -4050,6 +4057,135 @@ export class ProjectService {
       }
       return batch.commit();
     });
+  }
+
+  // The rules as saving would write them, and where each file stands.
+  rulesFileStatus(projectId: ProjectId): RulesFileStatus {
+    const projection = this.requireProjection(projectId);
+    const folder = this.rulesFolder(projection);
+    const { block, rulesDigest } = this.rulesBlock(projection);
+    return {
+      block: block ?? '',
+      rulesDigest,
+      files: RULES_FILE_TARGETS.map((path) => {
+        const current = this.readTextAt(folder, path);
+        const next = applyRulesBlock(
+          current.exists ? current.text : undefined,
+          block,
+        );
+        return {
+          path,
+          state: !current.exists
+            ? block
+              ? 'missing'
+              : 'nothing'
+            : next === current.text
+              ? 'same'
+              : 'outdated',
+          ...(current.exists ? { digest: current.digest } : {}),
+        };
+      }),
+    };
+  }
+
+  // Puts the rules into the file, replacing only Harness's own block.
+  // Refused if the rules or the file changed since you were shown them.
+  writeRulesFile(
+    projectId: ProjectId,
+    command: WriteRulesFileCommand,
+  ): CommandResponse {
+    return this.run(command.commandId, projectId, () => {
+      const projection = this.requireProjection(projectId);
+      const folder = this.rulesFolder(projection);
+      const { block, rulesDigest, count } = this.rulesBlock(projection);
+      if (command.rulesDigest !== rulesDigest) {
+        throw new ProjectCommandError(
+          'file_changed',
+          'The rules changed since you looked. Check them again, then save.',
+        );
+      }
+      const current = this.readTextAt(folder, command.path);
+      if (
+        (current.exists ? current.digest : undefined) !== command.fileDigest
+      ) {
+        throw new ProjectCommandError(
+          'file_changed',
+          `${command.path} changed since you looked. Check it again, then save.`,
+        );
+      }
+      const next = applyRulesBlock(
+        current.exists ? current.text : undefined,
+        block,
+      );
+      if (next === undefined || (current.exists && next === current.text)) {
+        throw new ProjectCommandError(
+          'invalid_command',
+          `${command.path} already has these rules.`,
+        );
+      }
+      const batch = new ProjectBatch(
+        this.store,
+        projectId,
+        command.commandId,
+        this.now(),
+        projection,
+      );
+      batch.emit(
+        'rules.file_written',
+        {
+          path: command.path,
+          digest: digestOf(next),
+          created: !current.exists,
+          count,
+        },
+        { source: 'user' },
+      );
+      try {
+        writeBriefFileAt(folder, command.path, next);
+      } catch (error) {
+        throw new ProjectCommandError(
+          'folder_not_allowed',
+          error instanceof BriefFileError
+            ? error.message
+            : `${command.path} could not be written.`,
+        );
+      }
+      return batch.commit();
+    });
+  }
+
+  private rulesFolder(projection: ProjectProjection): string {
+    const folder = projection.project.repository?.path;
+    if (!folder) {
+      throw new ProjectCommandError(
+        'folder_required',
+        'Attach a folder to this project before saving rules into it.',
+      );
+    }
+    return folder;
+  }
+
+  private rulesBlock(projection: ProjectProjection) {
+    const rules = activeRules(projection.rules).map((rule) => rule.text);
+    const block = rules.length ? renderRulesBlock(rules) : undefined;
+    return {
+      block,
+      count: rules.length,
+      rulesDigest: digestOf(block ?? ''),
+    };
+  }
+
+  private readTextAt(folder: string, path: string) {
+    try {
+      return readFolderText(folder, path);
+    } catch (error) {
+      throw new ProjectCommandError(
+        'folder_not_allowed',
+        error instanceof BriefFileError
+          ? error.message
+          : `${path} could not be read.`,
+      );
+    }
   }
 
   private readFileAt(folder: string, path: string) {

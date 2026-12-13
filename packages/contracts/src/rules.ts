@@ -92,3 +92,76 @@ export function activeRules(
     .filter((rule) => rule.state === 'active')
     .sort((a, b) => a.createdAtSequence - b.createdAtSequence);
 }
+
+// The rules saved into the folder, for Claude Code (CLAUDE.md) and Codex
+// and most other tools (AGENTS.md) used outside Harness. Harness writes
+// only its own marked block; the rest of the file stays as you wrote it.
+export const RULES_FILE_TARGETS = ['AGENTS.md', 'CLAUDE.md'] as const;
+export const RulesFileTargetSchema = z.enum(RULES_FILE_TARGETS);
+export type RulesFileTarget = z.infer<typeof RulesFileTargetSchema>;
+
+const BLOCK_START = '<!-- harness:rules start';
+const BLOCK_END = '<!-- harness:rules end -->';
+
+export function renderRulesBlock(rules: readonly string[]): string {
+  return [
+    `${BLOCK_START}: kept by Harness. Change these rules in Harness's Rules panel. -->`,
+    '## Project rules',
+    '',
+    'Learned from earlier work on this project. Follow them.',
+    '',
+    ...rules.map((rule) => `- ${rule.replace(/\s+/g, ' ').trim()}`),
+    BLOCK_END,
+  ].join('\n');
+}
+
+// The file with Harness's block put in, replaced, or (with no rules)
+// taken out. Everything outside the block is kept as it was.
+export function applyRulesBlock(
+  existing: string | undefined,
+  block: string | undefined,
+): string | undefined {
+  const start = existing?.indexOf(BLOCK_START) ?? -1;
+  const end = start >= 0 ? existing!.indexOf(BLOCK_END, start) : -1;
+  if (existing !== undefined && start >= 0 && end >= 0) {
+    const before = existing.slice(0, start);
+    const after = existing.slice(end + BLOCK_END.length);
+    if (block) return before + block + after;
+    const head = before.trimEnd();
+    const tail = after.replace(/^\n+/, '');
+    if (head && tail) return `${head}\n\n${tail}`;
+    return head ? `${head}\n` : tail;
+  }
+  if (!block) return existing;
+  if (existing === undefined || !existing.trim()) return `${block}\n`;
+  return `${existing.trimEnd()}\n\n${block}\n`;
+}
+
+export const RulesFileStateSchema = z.enum([
+  // No file, and no rules to put in one.
+  'nothing',
+  // No file yet; saving creates it.
+  'missing',
+  // The file has the rules as they are now.
+  'same',
+  // The file is there without the rules, or with older ones.
+  'outdated',
+]);
+
+export const RulesFileStatusSchema = z.strictObject({
+  // The block saving would write, so you see it first.
+  block: z.string(),
+  // Pass back to save, so rules changed since are not written unseen.
+  rulesDigest: z.string().min(1),
+  files: z.array(
+    z.strictObject({
+      path: RulesFileTargetSchema,
+      state: RulesFileStateSchema,
+      // The file as it is now; pass back to save.
+      digest: z.string().min(1).optional(),
+    }),
+  ),
+});
+
+export type RulesFileStatus = z.infer<typeof RulesFileStatusSchema>;
+export type RulesFileState = z.infer<typeof RulesFileStateSchema>;

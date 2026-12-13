@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   RULE_TEXT_MAX,
   RULES_ACTIVE_MAX,
+  activeRules,
   type ProjectResponse,
+  type RulesFileStatus,
 } from '@harness/contracts';
-import { addRule, changeRule } from './api';
+import { addRule, changeRule, readRulesFile, writeRulesFile } from './api';
 import { InlineMarkdown } from './markdown';
 import { keptRules, proposedRules, type RuleRow } from './rules-model';
 
@@ -114,7 +116,119 @@ export function RulesView({
           onError={onError}
         />
       </section>
+      <RulesFolder project={project} onProject={onProject} onError={onError} />
     </div>
+  );
+}
+
+// The rules in AGENTS.md and CLAUDE.md, for when you use Codex or Claude
+// Code directly. Saved only when you choose, and only Harness's own block.
+function RulesFolder({
+  project,
+  onProject,
+  onError,
+}: {
+  project: ProjectResponse;
+  onProject: (next: ProjectResponse) => void;
+  onError: (message: string) => void;
+}) {
+  const projectId = project.projection.projectId;
+  const folder = project.projection.project.repository?.path;
+  // Checked again whenever a rule changes, and after each save.
+  const rulesKey = activeRules(project.projection.rules)
+    .map((rule) => `${rule.id}:${String(rule.lastSequence)}`)
+    .join(',');
+  const [status, setStatus] = useState<RulesFileStatus>();
+  const [checks, setChecks] = useState(0);
+  const [saving, setSaving] = useState<string>();
+  useEffect(() => {
+    if (!folder) return;
+    let active = true;
+    readRulesFile(projectId)
+      .then((next) => {
+        if (active) setStatus(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [projectId, folder, rulesKey, checks]);
+
+  if (!folder) {
+    return (
+      <section className="rules-section" aria-label="Rules in the folder">
+        <h3>In the folder</h3>
+        <p className="rules-note">
+          Attach a folder to save the rules into AGENTS.md and CLAUDE.md.
+        </p>
+      </section>
+    );
+  }
+  const hasRules = Boolean(status?.block);
+  const save = async (path: RulesFileStatus['files'][number]) => {
+    if (!status) return;
+    setSaving(path.path);
+    try {
+      const result = await writeRulesFile(projectId, {
+        path: path.path,
+        rulesDigest: status.rulesDigest,
+        ...(path.digest ? { fileDigest: path.digest } : {}),
+      });
+      onProject(result.project);
+    } catch (error) {
+      onError(error instanceof Error ? error.message : 'It was not saved.');
+    } finally {
+      setSaving(undefined);
+      setChecks((count) => count + 1);
+    }
+  };
+  return (
+    <section className="rules-section" aria-label="Rules in the folder">
+      <h3>In the folder</h3>
+      <p className="rules-note">
+        For Claude Code (reads CLAUDE.md) and Codex (reads AGENTS.md) used
+        outside Harness. Harness writes only its own marked section; the rest of
+        each file stays as you wrote it.
+      </p>
+      {status ? (
+        <ul className="rules-files">
+          {status.files.map((file) => {
+            const [label, action] =
+              file.state === 'same'
+                ? ['Up to date', undefined]
+                : file.state === 'nothing'
+                  ? ['No rules to save', undefined]
+                  : file.state === 'missing'
+                    ? ['Not there yet', 'Create']
+                    : hasRules
+                      ? ['Not up to date', 'Update']
+                      : ['Still has rules you removed', 'Take them out'];
+            return (
+              <li key={file.path} className={`rules-file state-${file.state}`}>
+                <code>{file.path}</code>
+                <span>{label}</span>
+                {action ? (
+                  <button
+                    type="button"
+                    className="secondary-action small"
+                    disabled={saving !== undefined}
+                    onClick={() => void save(file)}
+                  >
+                    {saving === file.path ? 'Saving…' : action}
+                  </button>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {hasRules ? (
+        <details className="rules-preview">
+          <summary>What gets written</summary>
+          <pre>{status!.block}</pre>
+        </details>
+      ) : null}
+    </section>
   );
 }
 

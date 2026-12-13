@@ -27,6 +27,8 @@ import {
   UsageReportSchema,
   ScheduleActionCommandSchema,
   AddRuleCommandSchema,
+  RulesFileStatusSchema,
+  WriteRulesFileCommandSchema,
   RuleActionCommandSchema,
   RuleIdSchema,
   InboxSeenCommandSchema,
@@ -659,6 +661,32 @@ export function registerProjectRoutes(
       .code(result.value.receipt.replayed ? 200 : 201)
       .send(CommandResponseSchema.parse(result.value));
   });
+
+  service.get('/api/projects/:projectId/rules/file', async (request, reply) => {
+    const params = ProjectParams.safeParse(request.params);
+    if (!params.success) return reply.code(400).send(invalid('project'));
+    const result = handle(() =>
+      projects.rulesFileStatus(params.data.projectId),
+    );
+    if (!result.ok) return reply.code(result.status).send(result.body);
+    return RulesFileStatusSchema.parse(result.value);
+  });
+
+  service.post(
+    '/api/projects/:projectId/rules/file',
+    async (request, reply) => {
+      const params = ProjectParams.safeParse(request.params);
+      const body = WriteRulesFileCommandSchema.safeParse(request.body);
+      if (!params.success || !body.success) {
+        return reply.code(400).send(invalid('rules file'));
+      }
+      const result = handle(() =>
+        projects.writeRulesFile(params.data.projectId, body.data),
+      );
+      if (!result.ok) return reply.code(result.status).send(result.body);
+      return CommandResponseSchema.parse(result.value);
+    },
+  );
 
   service.post(
     '/api/projects/:projectId/rules/:ruleId',

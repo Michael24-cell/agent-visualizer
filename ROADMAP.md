@@ -174,6 +174,8 @@ each thing, nothing on screen that does not help you decide or act.
       wait in Rules until you accept, reword or dismiss them. Accepted rules
       go into every agent's instructions, in the cached part of the prompt.
       At most 40, 300 characters each; dismissed ones are not proposed again.
+      Rules can be saved into AGENTS.md and CLAUDE.md for Codex and Claude
+      Code used directly: only Harness's marked block changes, on your click.
 - [ ] **Plan check-ins.** After a stretch of work, suggest updating the plan
       from what was done; you accept or ignore it.
 - [ ] **Design pass.** One visual language across Home, workspace, Map,

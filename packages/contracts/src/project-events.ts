@@ -5,7 +5,12 @@ import {
   ScheduleStateSchema,
 } from './schedule.js';
 import { RuleIdSchema, ScheduleIdSchema } from './project-ids.js';
-import { RuleSchema, RuleStateSchema, RuleTextSchema } from './rules.js';
+import {
+  RuleSchema,
+  RuleStateSchema,
+  RuleTextSchema,
+  RulesFileTargetSchema,
+} from './rules.js';
 import {
   CorrelationIdSchema,
   EventIdSchema,
@@ -159,6 +164,16 @@ export const ProjectEventSchema = z.discriminatedUnion('type', [
       .refine((payload) => payload.to || payload.text, {
         message: 'A rule change names a state or new text.',
       }),
+  ),
+  // The rules were saved into a file in the folder.
+  projectEvent(
+    'rules.file_written',
+    z.strictObject({
+      path: RulesFileTargetSchema,
+      digest: z.string().min(1),
+      created: z.boolean(),
+      count: z.number().int().nonnegative(),
+    }),
   ),
   projectEvent(
     'inbox.seen',

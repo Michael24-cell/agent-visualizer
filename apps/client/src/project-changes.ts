@@ -328,6 +328,16 @@ export function buildChanges(events: readonly ProjectEvent[]): ChangeEntry[] {
           detail: event.payload.rule.text,
         });
         break;
+      case 'rules.file_written':
+        entries.push({
+          ...base,
+          kind: 'setting',
+          title: `Rules saved to ${event.payload.path}`,
+          detail: event.payload.count
+            ? `${event.payload.count} rule${event.payload.count === 1 ? '' : 's'}`
+            : 'Rules taken out',
+        });
+        break;
       case 'rule.changed':
         entries.push({
           ...base,

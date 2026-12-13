@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CadenceSchema } from './schedule.js';
-import { RuleTextSchema } from './rules.js';
+import { RuleTextSchema, RulesFileTargetSchema } from './rules.js';
 import { TaskIdSchema } from './ids.js';
 import { CapabilityCategorySchema } from './experience.js';
 import { ProjectEventSchema } from './project-events.js';
@@ -327,6 +327,16 @@ export const RuleActionCommandSchema = z
     message: 'Editing a rule needs its new text.',
   });
 
+// Saves the rules into AGENTS.md or CLAUDE.md in the folder. Refused if
+// the rules or the file changed since you were shown them.
+export const WriteRulesFileCommandSchema = z.strictObject({
+  commandId: CommandIdSchema,
+  path: RulesFileTargetSchema,
+  rulesDigest: z.string().min(1),
+  // The file you saw; absent when there was none.
+  fileDigest: z.string().min(1).optional(),
+});
+
 // Everything finished up to `through` has been seen in the inbox.
 export const InboxSeenCommandSchema = z.strictObject({
   commandId: CommandIdSchema,
@@ -572,6 +582,7 @@ export type CreateScheduleCommand = z.infer<typeof CreateScheduleCommandSchema>;
 export type ScheduleActionCommand = z.infer<typeof ScheduleActionCommandSchema>;
 export type AddRuleCommand = z.infer<typeof AddRuleCommandSchema>;
 export type RuleActionCommand = z.infer<typeof RuleActionCommandSchema>;
+export type WriteRulesFileCommand = z.infer<typeof WriteRulesFileCommandSchema>;
 export type InboxSeenCommand = z.infer<typeof InboxSeenCommandSchema>;
 export type WriteBriefFileCommand = z.infer<typeof WriteBriefFileCommandSchema>;
 export type CommandErrorCode = z.infer<typeof CommandErrorCodeSchema>;

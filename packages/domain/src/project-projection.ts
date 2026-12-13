@@ -565,6 +565,10 @@ export function applyProjectEvent(
       break;
     }
 
+    case 'rules.file_written':
+      // Recorded for History; the file itself is the state.
+      break;
+
     case 'rule.changed': {
       const current = next.rules?.[event.payload.ruleId];
       if (

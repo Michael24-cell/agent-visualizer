@@ -3,6 +3,9 @@ import {
   FolderListingSchema,
   HeadroomSchema,
   UsageReportSchema,
+  RulesFileStatusSchema,
+  type RulesFileStatus,
+  type RulesFileTarget,
   type UsageReport,
   type Headroom,
   MessagesPageSchema,
@@ -713,6 +716,28 @@ export async function changeRule(
           action,
           ...(text ? { text } : {}),
         }),
+      })
+    ).json(),
+  );
+}
+
+export async function readRulesFile(
+  projectId: string,
+): Promise<RulesFileStatus> {
+  return RulesFileStatusSchema.parse(
+    await (await request(`/api/projects/${projectId}/rules/file`)).json(),
+  );
+}
+
+export async function writeRulesFile(
+  projectId: string,
+  input: { path: RulesFileTarget; rulesDigest: string; fileDigest?: string },
+): Promise<CommandResponse> {
+  return CommandResponseSchema.parse(
+    await (
+      await request(`/api/projects/${projectId}/rules/file`, {
+        method: 'POST',
+        body: JSON.stringify({ commandId: crypto.randomUUID(), ...input }),
       })
     ).json(),
   );
