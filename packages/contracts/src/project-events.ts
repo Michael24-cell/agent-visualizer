@@ -4,7 +4,8 @@ import {
   ScheduleSchema,
   ScheduleStateSchema,
 } from './schedule.js';
-import { ScheduleIdSchema } from './project-ids.js';
+import { RuleIdSchema, ScheduleIdSchema } from './project-ids.js';
+import { RuleSchema, RuleStateSchema, RuleTextSchema } from './rules.js';
 import {
   CorrelationIdSchema,
   EventIdSchema,
@@ -138,6 +139,26 @@ export const ProjectEventSchema = z.discriminatedUnion('type', [
       run: ScheduleRunSchema,
       nextRunAt: z.iso.datetime(),
     }),
+  ),
+  // A rule you wrote (active) or an agent proposed (proposed).
+  projectEvent(
+    'rule.added',
+    z.strictObject({
+      rule: RuleSchema.omit({ createdAtSequence: true, lastSequence: true }),
+    }),
+  ),
+  // Accepted, dismissed, removed, or reworded (or accepted reworded).
+  projectEvent(
+    'rule.changed',
+    z
+      .strictObject({
+        ruleId: RuleIdSchema,
+        to: RuleStateSchema.exclude(['proposed']).optional(),
+        text: RuleTextSchema.optional(),
+      })
+      .refine((payload) => payload.to || payload.text, {
+        message: 'A rule change names a state or new text.',
+      }),
   ),
   projectEvent(
     'inbox.seen',

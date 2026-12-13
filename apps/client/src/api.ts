@@ -677,6 +677,47 @@ export async function changeSchedule(
   );
 }
 
+export async function addRule(
+  projectId: string,
+  expectedSequence: number,
+  text: string,
+): Promise<CommandResponse> {
+  return CommandResponseSchema.parse(
+    await (
+      await request(`/api/projects/${projectId}/rules`, {
+        method: 'POST',
+        body: JSON.stringify({
+          commandId: crypto.randomUUID(),
+          expectedSequence,
+          text,
+        }),
+      })
+    ).json(),
+  );
+}
+
+export async function changeRule(
+  projectId: string,
+  ruleId: string,
+  expectedSequence: number,
+  action: 'accept' | 'dismiss' | 'edit' | 'remove',
+  text?: string,
+): Promise<CommandResponse> {
+  return CommandResponseSchema.parse(
+    await (
+      await request(`/api/projects/${projectId}/rules/${ruleId}`, {
+        method: 'POST',
+        body: JSON.stringify({
+          commandId: crypto.randomUUID(),
+          expectedSequence,
+          action,
+          ...(text ? { text } : {}),
+        }),
+      })
+    ).json(),
+  );
+}
+
 export async function markInboxSeen(
   projectId: string,
   through: number,

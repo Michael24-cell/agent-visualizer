@@ -26,6 +26,9 @@ import {
   UsageQuerySchema,
   UsageReportSchema,
   ScheduleActionCommandSchema,
+  AddRuleCommandSchema,
+  RuleActionCommandSchema,
+  RuleIdSchema,
   InboxSeenCommandSchema,
   ScheduleIdSchema,
   BriefFileQuerySchema,
@@ -634,6 +637,43 @@ export function registerProjectRoutes(
         projects.changeSchedule(
           params.data.projectId,
           params.data.scheduleId,
+          body.data,
+        ),
+      );
+      if (!result.ok) return reply.code(result.status).send(result.body);
+      return CommandResponseSchema.parse(result.value);
+    },
+  );
+
+  service.post('/api/projects/:projectId/rules', async (request, reply) => {
+    const params = ProjectParams.safeParse(request.params);
+    const body = AddRuleCommandSchema.safeParse(request.body);
+    if (!params.success || !body.success) {
+      return reply.code(400).send(invalid('rule'));
+    }
+    const result = handle(() =>
+      projects.addRule(params.data.projectId, body.data),
+    );
+    if (!result.ok) return reply.code(result.status).send(result.body);
+    return reply
+      .code(result.value.receipt.replayed ? 200 : 201)
+      .send(CommandResponseSchema.parse(result.value));
+  });
+
+  service.post(
+    '/api/projects/:projectId/rules/:ruleId',
+    async (request, reply) => {
+      const params = ProjectParams.extend({
+        ruleId: RuleIdSchema,
+      }).safeParse(request.params);
+      const body = RuleActionCommandSchema.safeParse(request.body);
+      if (!params.success || !body.success) {
+        return reply.code(400).send(invalid('rule change'));
+      }
+      const result = handle(() =>
+        projects.changeRule(
+          params.data.projectId,
+          params.data.ruleId,
           body.data,
         ),
       );

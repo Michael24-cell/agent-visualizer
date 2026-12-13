@@ -51,6 +51,14 @@ import {
   type ScheduleActionCommand,
   type InboxSeenCommand,
   ScheduleIdSchema,
+  RuleIdSchema,
+  RULES_ACTIVE_MAX,
+  RULES_PROPOSED_MAX,
+  activeRules,
+  extractRuleProposals,
+  ruleKey,
+  type AddRuleCommand,
+  type RuleActionCommand,
   CommandIdSchema,
   nextRunAfter,
   describeCadence,
@@ -1335,6 +1343,9 @@ export class ProjectService {
             agentName: agent.name,
             method: snapshot?.resolved,
             overview: context.overview,
+            rules: activeRules(this.requireProjection(projectId).rules).map(
+              (rule) => rule.text,
+            ),
           }),
           prompt: buildTaskPrompt(task, context),
           documents,
@@ -3669,6 +3680,176 @@ export class ProjectService {
     });
   }
 
+  // A rule you write yourself. It is active at once: the next task of
+  // every agent is told it.
+  addRule(projectId: ProjectId, command: AddRuleCommand): CommandResponse {
+    return this.run(command.commandId, projectId, () => {
+      const projection = this.requireProjection(projectId);
+      this.assertSequence(
+        'Project',
+        projection.lastSequence,
+        command.expectedSequence,
+      );
+      const rules = Object.values(projection.rules ?? {});
+      if (activeRules(projection.rules).length >= RULES_ACTIVE_MAX) {
+        throw new ProjectCommandError(
+          'invalid_command',
+          `A project keeps at most ${RULES_ACTIVE_MAX} rules. Remove one first.`,
+        );
+      }
+      const key = ruleKey(command.text);
+      if (
+        rules.some(
+          (rule) =>
+            (rule.state === 'active' || rule.state === 'proposed') &&
+            ruleKey(rule.text) === key,
+        )
+      ) {
+        throw new ProjectCommandError(
+          'invalid_command',
+          'That rule is already in the list.',
+        );
+      }
+      const ruleId = RuleIdSchema.parse(`rule_${safe(command.commandId)}`);
+      const batch = new ProjectBatch(
+        this.store,
+        projectId,
+        command.commandId,
+        this.now(),
+        projection,
+      );
+      batch.emit(
+        'rule.added',
+        {
+          rule: {
+            id: ruleId,
+            text: command.text,
+            state: 'active',
+            source: 'user',
+          },
+        },
+        { source: 'user' },
+      );
+      batch.created('rules', ruleId);
+      return batch.commit();
+    });
+  }
+
+  changeRule(
+    projectId: ProjectId,
+    ruleId: string,
+    command: RuleActionCommand,
+  ): CommandResponse {
+    return this.run(command.commandId, projectId, () => {
+      const projection = this.requireProjection(projectId);
+      const rule = projection.rules?.[ruleId];
+      if (!rule || rule.state === 'removed' || rule.state === 'dismissed') {
+        throw new ProjectCommandError('not_found', 'Rule was not found.');
+      }
+      this.assertSequence('Rule', rule.lastSequence, command.expectedSequence);
+      const proposed = rule.state === 'proposed';
+      if (
+        (proposed &&
+          (command.action === 'edit' || command.action === 'remove')) ||
+        (!proposed &&
+          (command.action === 'accept' || command.action === 'dismiss'))
+      ) {
+        throw new ProjectCommandError(
+          'invalid_transition',
+          proposed
+            ? 'Accept or dismiss a proposed rule first.'
+            : 'That rule is already accepted.',
+        );
+      }
+      if (
+        command.action === 'accept' &&
+        activeRules(projection.rules).length >= RULES_ACTIVE_MAX
+      ) {
+        throw new ProjectCommandError(
+          'invalid_command',
+          `A project keeps at most ${RULES_ACTIVE_MAX} rules. Remove one first.`,
+        );
+      }
+      const text =
+        command.text && command.text !== rule.text ? command.text : undefined;
+      if (command.action === 'edit' && !text) {
+        throw new ProjectCommandError(
+          'invalid_command',
+          'The rule already says that.',
+        );
+      }
+      const to =
+        command.action === 'accept'
+          ? 'active'
+          : command.action === 'dismiss'
+            ? 'dismissed'
+            : command.action === 'remove'
+              ? 'removed'
+              : undefined;
+      const batch = new ProjectBatch(
+        this.store,
+        projectId,
+        command.commandId,
+        this.now(),
+        projection,
+      );
+      batch.emit(
+        'rule.changed',
+        {
+          ruleId: rule.id,
+          ...(to ? { to } : {}),
+          ...(text &&
+          command.action !== 'dismiss' &&
+          command.action !== 'remove'
+            ? { text }
+            : {}),
+        },
+        { source: 'user' },
+      );
+      return batch.commit();
+    });
+  }
+
+  // "Rule:" lines at the end of an agent's summary become proposals for
+  // you to accept. Repeats of rules already kept, waiting, dismissed or
+  // removed are skipped, so a dismissed rule does not come back.
+  private proposeRules(
+    batch: ProjectBatch,
+    agent: Agent,
+    task: AgentTask,
+    summary: string,
+  ) {
+    const found = extractRuleProposals(summary);
+    if (found.length === 0) return;
+    const known = Object.values(batch.current.rules ?? {});
+    const keys = new Set(known.map((rule) => ruleKey(rule.text)));
+    let waiting = known.filter((rule) => rule.state === 'proposed').length;
+    for (const [index, text] of found.entries()) {
+      const key = ruleKey(text);
+      if (keys.has(key) || waiting >= RULES_PROPOSED_MAX) continue;
+      keys.add(key);
+      waiting += 1;
+      const ruleId = RuleIdSchema.parse(
+        `rule_${safe(task.id)}_${String(batch.nextSequence())}_${String(index)}`,
+      );
+      batch.emit(
+        'rule.added',
+        {
+          rule: {
+            id: ruleId,
+            text,
+            state: 'proposed',
+            source: 'agent',
+            agentId: agent.id,
+            taskId: task.id,
+          },
+        },
+        { source: 'agent' },
+      );
+      batch.created('rules', ruleId);
+    }
+  }
+
   // Starts every repeating task that is due, in every project. Called on a
   // timer while the service runs; a run missed while it was off happens
   // once on the next check, then the schedule continues from now.
@@ -4304,6 +4485,9 @@ export class ProjectService {
           },
           meta,
         );
+        if (intent.kind === 'finish') {
+          this.proposeRules(batch, agent, task, intent.reason);
+        }
         // Live agents end with a result that the pane should show. The
         // simulator's scripted agents narrate their own endings already.
         if (
@@ -4790,6 +4974,7 @@ export class ProjectService {
         projectName: projection.project.name,
         folder: projection.project.repository?.path ?? '',
         ...context,
+        rules: activeRules(projection.rules).map((rule) => rule.text),
       }),
     };
   }

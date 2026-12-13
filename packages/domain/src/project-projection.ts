@@ -1,4 +1,5 @@
 import {
+  RULES_SETTLED_KEPT,
   SCHEDULE_RUNS_KEPT,
   BriefFieldIdSchema,
   ProjectProjectionSchema,
@@ -537,6 +538,75 @@ export function applyProjectEvent(
           lastSequence: sequence,
         },
       };
+      break;
+    }
+
+    case 'rule.added': {
+      const rule = event.payload.rule;
+      const rules = { ...(next.rules ?? {}) };
+      if (rules[rule.id]) {
+        throw new ProjectionError(
+          'invalid_payload',
+          `Rule ${rule.id} already exists.`,
+        );
+      }
+      if (rule.state !== 'proposed' && rule.state !== 'active') {
+        throw new ProjectionError(
+          'invalid_payload',
+          'A new rule is proposed or active.',
+        );
+      }
+      rules[rule.id] = {
+        ...rule,
+        createdAtSequence: sequence,
+        lastSequence: sequence,
+      };
+      next.rules = rules;
+      break;
+    }
+
+    case 'rule.changed': {
+      const current = next.rules?.[event.payload.ruleId];
+      if (
+        !current ||
+        current.state === 'removed' ||
+        current.state === 'dismissed'
+      ) {
+        throw new ProjectionError(
+          'invalid_payload',
+          `Rule ${event.payload.ruleId} is not there.`,
+        );
+      }
+      const to = event.payload.to ?? current.state;
+      const allowed =
+        current.state === 'proposed'
+          ? to === 'active' || to === 'dismissed' || to === 'proposed'
+          : to === 'active' || to === 'removed';
+      if (!allowed) {
+        throw new ProjectionError(
+          'invalid_payload',
+          `A ${current.state} rule cannot become ${to}.`,
+        );
+      }
+      const rules = {
+        ...next.rules,
+        [current.id]: {
+          ...current,
+          state: to,
+          ...(event.payload.text ? { text: event.payload.text } : {}),
+          lastSequence: sequence,
+        },
+      };
+      // Settled rules only stop repeats; the oldest go past the limit.
+      const settled = Object.values(rules)
+        .filter(
+          (rule) => rule.state === 'dismissed' || rule.state === 'removed',
+        )
+        .sort((a, b) => a.lastSequence - b.lastSequence);
+      for (const old of settled.slice(0, -RULES_SETTLED_KEPT)) {
+        delete rules[old.id];
+      }
+      next.rules = rules;
       break;
     }
 

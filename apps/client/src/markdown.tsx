@@ -97,6 +97,11 @@ function blocks(source: string): Block[] {
   return out;
 }
 
+// One line of inline markdown (code, bold, italics), no blocks.
+export function InlineMarkdown({ text }: { text: string }) {
+  return <>{inline(text, 'i')}</>;
+}
+
 export function Markdown({ text }: { text: string }) {
   return (
     <>

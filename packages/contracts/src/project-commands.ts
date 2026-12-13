@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CadenceSchema } from './schedule.js';
+import { RuleTextSchema } from './rules.js';
 import { TaskIdSchema } from './ids.js';
 import { CapabilityCategorySchema } from './experience.js';
 import { ProjectEventSchema } from './project-events.js';
@@ -308,6 +309,24 @@ export const ScheduleActionCommandSchema = z.strictObject({
   action: z.enum(['pause', 'resume', 'remove']),
 });
 
+// A rule you write yourself; agents are told it from their next task.
+export const AddRuleCommandSchema = z.strictObject({
+  ...CommandBaseShape,
+  text: RuleTextSchema,
+});
+
+// Accept or dismiss a proposed rule (accept may reword it), reword an
+// accepted one, or remove it.
+export const RuleActionCommandSchema = z
+  .strictObject({
+    ...CommandBaseShape,
+    action: z.enum(['accept', 'dismiss', 'edit', 'remove']),
+    text: RuleTextSchema.optional(),
+  })
+  .refine((command) => command.action !== 'edit' || command.text, {
+    message: 'Editing a rule needs its new text.',
+  });
+
 // Everything finished up to `through` has been seen in the inbox.
 export const InboxSeenCommandSchema = z.strictObject({
   commandId: CommandIdSchema,
@@ -551,6 +570,8 @@ export type BriefFieldCommand = z.infer<typeof BriefFieldCommandSchema>;
 export type BriefFileStatus = z.infer<typeof BriefFileStatusSchema>;
 export type CreateScheduleCommand = z.infer<typeof CreateScheduleCommandSchema>;
 export type ScheduleActionCommand = z.infer<typeof ScheduleActionCommandSchema>;
+export type AddRuleCommand = z.infer<typeof AddRuleCommandSchema>;
+export type RuleActionCommand = z.infer<typeof RuleActionCommandSchema>;
 export type InboxSeenCommand = z.infer<typeof InboxSeenCommandSchema>;
 export type WriteBriefFileCommand = z.infer<typeof WriteBriefFileCommandSchema>;
 export type CommandErrorCode = z.infer<typeof CommandErrorCodeSchema>;

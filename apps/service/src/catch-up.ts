@@ -1,4 +1,8 @@
-import type { AgentTask, ProjectProjection } from '@harness/contracts';
+import {
+  withoutRuleLines,
+  type AgentTask,
+  type ProjectProjection,
+} from '@harness/contracts';
 
 // What a new agent is told about the project before it starts, the same
 // for Harness's own agents (any model) and for outside tools through MCP.
@@ -53,7 +57,9 @@ export function handoffNote(
   const report = Object.values(projection.outputs)
     .filter((output) => output.taskId === task.id && output.kind === 'report')
     .sort((a, b) => b.producedAtSequence - a.producedAtSequence)[0];
-  const summary = report?.digest ?? task.endReason;
+  // Rule lines go to the Rules list; only accepted ones reach agents.
+  const raw = report?.digest ?? task.endReason;
+  const summary = raw ? withoutRuleLines(raw) : undefined;
   const undone = new Set((task.undone?.files ?? []).map((file) => file.path));
   const files = [
     ...new Set(

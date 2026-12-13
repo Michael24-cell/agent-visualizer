@@ -37,7 +37,8 @@ export function buildTaskPrompt(
     (upstream.length || recent.length
       ? 'These notes say what earlier work changed; read the files only where you need the detail.\n\n'
       : '') +
-    'Work only inside the current folder. When you are done, reply with a short summary of what changed and how it was verified.'
+    'Work only inside the current folder. When you are done, reply with a short summary of what changed and how it was verified.\n\n' +
+    'If you learned something about this project that the next agent would need and that is not already a project rule (a step that must come first, a file not to touch), end the summary with one line per lesson starting "Rule:". At most three; skip it if there is nothing.'
   ).trim();
 }
 
@@ -48,6 +49,8 @@ export function buildSystemPrompt(input: {
   // The project's Overview. It changes rarely, so it sits here, in the
   // part of the prompt providers can cache between tasks.
   readonly overview?: readonly string[] | undefined;
+  // Rules you accepted from earlier work. Cached with the overview.
+  readonly rules?: readonly string[] | undefined;
 }): string {
   const method = input.method;
   return (
@@ -55,6 +58,10 @@ export function buildSystemPrompt(input: {
     'Other agents may be working in parallel on other tasks; stay inside your task and its scope. ' +
     'Ask before destructive or wide-reaching actions. Prefer small, verifiable changes and run the relevant checks.\n\n' +
     list('Project overview', input.overview ?? []) +
+    list(
+      'Project rules (learned from earlier work; follow them)',
+      input.rules ?? [],
+    ) +
     (method
       ? `Method: ${method.title}. ${method.purpose}\n\n` +
         list('Hard rules', method.hardRules) +

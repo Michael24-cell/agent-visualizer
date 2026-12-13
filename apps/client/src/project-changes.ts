@@ -317,6 +317,32 @@ export function buildChanges(events: readonly ProjectEvent[]): ChangeEntry[] {
               : {}),
           });
         break;
+      case 'rule.added':
+        entries.push({
+          ...base,
+          kind: 'setting',
+          title:
+            event.payload.rule.state === 'proposed'
+              ? 'Rule suggested'
+              : 'Rule added',
+          detail: event.payload.rule.text,
+        });
+        break;
+      case 'rule.changed':
+        entries.push({
+          ...base,
+          kind: 'setting',
+          title:
+            event.payload.to === 'active'
+              ? 'Rule accepted'
+              : event.payload.to === 'dismissed'
+                ? 'Rule dismissed'
+                : event.payload.to === 'removed'
+                  ? 'Rule removed'
+                  : 'Rule reworded',
+          ...(event.payload.text ? { detail: event.payload.text } : {}),
+        });
+        break;
       case 'brief.file_written':
         entries.push({
           ...base,

@@ -23,6 +23,7 @@ export const MethodSnapshotIdSchema =
   prefixed<'MethodSnapshotId'>('methodsnap');
 export const BriefRequestIdSchema = prefixed<'BriefRequestId'>('request');
 export const ScheduleIdSchema = prefixed<'ScheduleId'>('schedule');
+export const RuleIdSchema = prefixed<'RuleId'>('rule');
 export const CommandIdSchema = z.uuid().brand<'CommandId'>();
 
 export type AgentId = z.infer<typeof AgentIdSchema>;
@@ -38,4 +39,5 @@ export type MethodId = z.infer<typeof MethodIdSchema>;
 export type MethodSnapshotId = z.infer<typeof MethodSnapshotIdSchema>;
 export type BriefRequestId = z.infer<typeof BriefRequestIdSchema>;
 export type ScheduleId = z.infer<typeof ScheduleIdSchema>;
+export type RuleId = z.infer<typeof RuleIdSchema>;
 export type CommandId = z.infer<typeof CommandIdSchema>;

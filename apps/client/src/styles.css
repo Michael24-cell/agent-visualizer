@@ -8488,3 +8488,106 @@ button.change-title:hover {
     z-index: 2;
   }
 }
+
+/* Rules: what agents learned, short and editable. */
+.rules-view {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 14px 20px;
+}
+.rules-intro,
+.rules-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.rules-section {
+  margin-top: 16px;
+}
+.rules-section h3 {
+  margin: 0 0 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.rules-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rule-row {
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--hairline);
+}
+/* Suggestions sit apart from rules agents already follow. */
+.rule-row.state-proposed {
+  padding-left: 10px;
+  border-left: 2px solid var(--cyan);
+}
+.rule-text {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.rule-meta {
+  margin: 3px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.rule-meta .link-button {
+  color: inherit;
+}
+.rule-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.rules-view .primary-action.small {
+  min-height: 0;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.rule-row textarea,
+.rule-add input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--canvas-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.rule-row textarea {
+  resize: vertical;
+}
+.rule-add {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.rule-add input {
+  flex: 1;
+  min-width: 0;
+}
+@media (forced-colors: active) {
+  .rule-row.state-proposed {
+    border-left-color: Highlight;
+  }
+}
+.rule-text code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--canvas-soft);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+}

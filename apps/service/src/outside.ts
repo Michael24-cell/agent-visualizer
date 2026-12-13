@@ -182,6 +182,7 @@ export function outsideBrief(
     readonly projectName: string;
     readonly folder: string;
     readonly overview: readonly string[];
+    readonly rules?: readonly string[];
     readonly upstream: readonly string[];
     readonly recent?: readonly string[];
   },
@@ -196,12 +197,17 @@ export function outsideBrief(
     `Task: ${task.title}\n\n${task.objective}\n\n` +
     `Project: ${context.projectName}\nFolder: ${context.folder}\n\n` +
     list('Overview', context.overview) +
+    list(
+      'Project rules (learned from earlier work; follow them)',
+      context.rules ?? [],
+    ) +
     notes('Done before this (what you build on)', context.upstream) +
     notes('Recently finished elsewhere in this project', context.recent ?? []) +
     list('Scope', task.scope) +
     list('Expected outputs', task.expectedOutputs) +
     list('Checks that must pass', task.requiredChecks) +
     'Work only inside the folder. For each required check, run a command that verifies it (tests, a typecheck, a build) and report it under that exact name. ' +
-    `When you finish, call report_task with task_id "${task.id}", what changed, the checks you ran, and the files you changed. If you cannot finish, report it as failed and say why.`
+    `When you finish, call report_task with task_id "${task.id}", what changed, the checks you ran, and the files you changed. If you cannot finish, report it as failed and say why. ` +
+    'If you learned something the next agent would need that is not already a project rule, end the summary with one line per lesson starting "Rule:" (at most three).'
   ).trim();
 }

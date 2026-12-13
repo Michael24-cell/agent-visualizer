@@ -321,6 +321,49 @@ describe('outside agent tools', () => {
     expect(next.brief).toContain('Done before this');
   });
 
+  it('turns Rule: lines into proposals, and tells the next task accepted ones', async () => {
+    const { service, projectId } = setup({ planner: TWO_STEP });
+    await askPlanner(service, projectId, 'Build an invoice download page');
+    const first = await take(service, projectId);
+    expect(first.brief).toContain('starting "Rule:"');
+    await report(service, projectId, first.task!.id, {
+      outcome: 'done',
+      summary:
+        'Added the endpoint.\n\nRule: Run `npm run db:seed` before the API tests.\nRule: Never edit generated/ by hand.',
+      checks: first.task!.requiredChecks.map((name) => ({
+        name,
+        command: 'npm test',
+        passed: true,
+      })),
+    });
+    const proposed = Object.values(
+      service.getProject(projectId).projection.rules ?? {},
+    );
+    expect(
+      proposed.map((rule) => [rule.text, rule.state, rule.source]),
+    ).toEqual([
+      ['Run `npm run db:seed` before the API tests.', 'proposed', 'agent'],
+      ['Never edit generated/ by hand.', 'proposed', 'agent'],
+    ]);
+    expect(proposed[0]!.taskId).toBe(first.task!.id);
+
+    service.changeRule(projectId, proposed[0]!.id, {
+      commandId: commandId(),
+      expectedSequence: proposed[0]!.lastSequence,
+      action: 'accept',
+    });
+    service.changeRule(projectId, proposed[1]!.id, {
+      commandId: commandId(),
+      expectedSequence: proposed[1]!.lastSequence,
+      action: 'dismiss',
+    });
+    const next = await take(service, projectId);
+    expect(next.brief).toContain(
+      'Project rules (learned from earlier work; follow them):\n- Run `npm run db:seed` before the API tests.',
+    );
+    expect(next.brief).not.toContain('generated/');
+  });
+
   it('fails a task reported done without its required checks', async () => {
     const { service, projectId } = setup();
     await askPlanner(service, projectId, 'Build an invoice download page');

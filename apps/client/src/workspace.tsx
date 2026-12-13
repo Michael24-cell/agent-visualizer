@@ -54,6 +54,8 @@ import { PromptsView } from './prompts-view';
 import { InboxView, type RepeatDraft } from './inbox-view';
 import { unseenCount } from './inbox-model';
 import { UsageView } from './usage-view';
+import { RulesView } from './rules-view';
+import { rulesNote } from './rules-model';
 import { roomToFollow, stagePanel } from './stage-panel';
 
 // The project screen, conversation first: the conversation fills the
@@ -66,7 +68,8 @@ const MAX_PANES = 2;
 // Panels that need more room than a column: Review's diffs, the Map.
 const WIDE_PANELS: readonly Panel[] = ['review', 'map'];
 
-type Panel = DetailItem | 'review' | 'map' | 'prompts' | 'inbox' | 'usage';
+type Panel =
+  DetailItem | 'review' | 'map' | 'prompts' | 'inbox' | 'usage' | 'rules';
 
 function targetName(target: LiveTarget): string {
   return target.kind === 'agent' ? target.agent.name : 'Planner';
@@ -284,6 +287,7 @@ export function Workspace({
   const sections: Array<{ id: Panel; label: string; note: string }> = [
     { id: 'brief', label: 'Overview', note: briefNote(project) },
     { id: 'plan', label: 'Plan', note: planNote(project) },
+    { id: 'rules', label: 'Rules', note: rulesNote(project) },
     { id: 'map', label: 'Map', note: 'who does what, and what waits' },
     { id: 'artifacts', label: 'Files', note: artifactsNote(project) },
     {
@@ -743,6 +747,27 @@ export function Workspace({
           />
         </aside>
       ) : null}
+      {detail === 'rules' ? (
+        <aside className="detail detail-rules" aria-label="Rules">
+          <header className="detail-header">
+            <strong>Rules</strong>
+            <button
+              type="button"
+              className="pane-close"
+              aria-label="Close Rules"
+              onClick={() => openPanel(undefined)}
+            >
+              ×
+            </button>
+          </header>
+          <RulesView
+            project={project}
+            onProject={updateProject}
+            onError={onError}
+            onOpenAgent={(agentId) => show(agentId)}
+          />
+        </aside>
+      ) : null}
       {detail === 'inbox' ? (
         <aside className="detail detail-inbox" aria-label="Inbox">
           <header className="detail-header">
@@ -773,7 +798,8 @@ export function Workspace({
       detail !== 'map' &&
       detail !== 'prompts' &&
       detail !== 'inbox' &&
-      detail !== 'usage' ? (
+      detail !== 'usage' &&
+      detail !== 'rules' ? (
         <ProjectDetail
           item={detail}
           artifact={artifact}

@@ -169,9 +169,11 @@ each thing, nothing on screen that does not help you decide or act.
       this computer.
 - [ ] **Edit artifacts and the plan cleanly.** Edit in place, see what
       changed and who changed it (you or an agent), undo an edit.
-- [ ] **Rules it learns.** When an agent learns how something works ("this
-      site needs X before Y"), it proposes a rule; you accept it into one
-      Rules artifact the next agents read. Easy to find, short, editable.
+- [x] **Rules it learns.** An agent that learns how something works ends
+      its summary with "Rule: …" lines (any engine, outside tools too); they
+      wait in Rules until you accept, reword or dismiss them. Accepted rules
+      go into every agent's instructions, in the cached part of the prompt.
+      At most 40, 300 characters each; dismissed ones are not proposed again.
 - [ ] **Plan check-ins.** After a stretch of work, suggest updating the plan
       from what was done; you accept or ignore it.
 - [ ] **Design pass.** One visual language across Home, workspace, Map,
