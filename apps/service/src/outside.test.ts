@@ -7,6 +7,7 @@ import {
   CommandIdSchema,
   CreateProjectCommandSchema,
   ReportTaskCommandSchema,
+  planCheckIn,
   type ProjectId,
 } from '@harness/contracts';
 import { SqliteProjectStore, openHarnessDatabase } from '@harness/persistence';
@@ -362,6 +363,62 @@ describe('outside agent tools', () => {
       'Project rules (learned from earlier work; follow them):\n- Run `npm run db:seed` before the API tests.',
     );
     expect(next.brief).not.toContain('generated/');
+  });
+
+  it('offers a Plan check-in once the work is finished, and applies it', async () => {
+    const { service, projectId } = setup({ planner: TWO_STEP });
+    await askPlanner(service, projectId, 'Build an invoice download page');
+    const finish = async (outcome: 'done' | 'failed') => {
+      const taken = await take(service, projectId);
+      await report(service, projectId, taken.task!.id, {
+        outcome,
+        summary:
+          outcome === 'done' ? 'Done.' : 'The PDF library would not install.',
+        checks:
+          outcome === 'done'
+            ? taken.task!.requiredChecks.map((name) => ({
+                name,
+                command: 'npm test',
+                passed: true,
+              }))
+            : [],
+      });
+    };
+    await finish('done');
+    const project = () => service.getProject(projectId).projection;
+    // One of two finished and the other is still to do: not yet.
+    expect(planCheckIn(project())).toBeUndefined();
+    await finish('done');
+
+    const check = planCheckIn(project())!;
+    expect(check.finished).toBe(2);
+    expect(check.changes.length).toBeGreaterThan(0);
+    const before = project().planDocument;
+    expect(() =>
+      service.decidePlanCheckIn(projectId, {
+        commandId: commandId(),
+        through: check.through - 1,
+        decision: 'apply',
+      }),
+    ).toThrow(/More work finished/);
+    service.decidePlanCheckIn(projectId, {
+      commandId: commandId(),
+      through: check.through,
+      decision: 'apply',
+    });
+    const after = project();
+    expect(after.planCheckedThrough).toBe(check.through);
+    expect(after.planDocument.sections.features?.lines).toEqual(
+      check.changes.find((change) => change.sectionId === 'features')?.lines ??
+        before.sections.features?.lines,
+    );
+    expect(
+      after.planDocument.sections.features?.lines.some((line) =>
+        line.endsWith(' (done)'),
+      ),
+    ).toBe(true);
+    // Checked in: nothing more to suggest about the same work.
+    expect(planCheckIn(after)).toBeUndefined();
   });
 
   it('fails a task reported done without its required checks', async () => {

@@ -328,6 +328,15 @@ export function buildChanges(events: readonly ProjectEvent[]): ChangeEntry[] {
           detail: event.payload.rule.text,
         });
         break;
+      case 'plan.checked_in':
+        entries.push({
+          ...base,
+          kind: 'setting',
+          title: event.payload.applied
+            ? 'Plan brought up to date'
+            : 'Plan check-in set aside',
+        });
+        break;
       case 'rules.file_written':
         entries.push({
           ...base,

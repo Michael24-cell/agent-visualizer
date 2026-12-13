@@ -38,6 +38,7 @@ export type FoundationStatus = z.infer<typeof FoundationStatusSchema>;
 export * from './command-rules.js';
 export * from './headroom.js';
 export * from './prompts.js';
+export * from './plan-check-in.js';
 export * from './rules.js';
 export * from './schedule.js';
 export * from './usage.js';

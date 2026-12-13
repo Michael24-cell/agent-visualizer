@@ -56,6 +56,8 @@ import {
   RULES_PROPOSED_MAX,
   activeRules,
   extractRuleProposals,
+  planCheckIn,
+  type PlanCheckInCommand,
   applyRulesBlock,
   renderRulesBlock,
   RULES_FILE_TARGETS,
@@ -3681,6 +3683,51 @@ export class ProjectService {
       batch.emit(
         'inbox.seen',
         { through: Math.min(command.through, projection.lastSequence) },
+        { source: 'user' },
+      );
+      return batch.commit();
+    });
+  }
+
+  // Applies or ignores the Plan check-in you were shown. Refused when more
+  // work finished since, so what is applied is what you saw.
+  decidePlanCheckIn(
+    projectId: ProjectId,
+    command: PlanCheckInCommand,
+  ): CommandResponse {
+    return this.run(command.commandId, projectId, () => {
+      const projection = this.requireProjection(projectId);
+      const check = planCheckIn(projection);
+      if (!check || check.through !== command.through) {
+        throw new ProjectCommandError(
+          'stale_sequence',
+          'More work finished since you looked. Check the suggestion again.',
+        );
+      }
+      const batch = new ProjectBatch(
+        this.store,
+        projectId,
+        command.commandId,
+        this.now(),
+        projection,
+      );
+      const apply = command.decision === 'apply' && check.changes.length > 0;
+      if (apply) {
+        for (const change of check.changes) {
+          batch.emit(
+            'plan.section_edited',
+            {
+              sectionId: change.sectionId,
+              lines: change.lines,
+              source: 'coordinator',
+            },
+            { source: 'user' },
+          );
+        }
+      }
+      batch.emit(
+        'plan.checked_in',
+        { through: check.through, applied: apply },
         { source: 'user' },
       );
       return batch.commit();

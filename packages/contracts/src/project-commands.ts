@@ -337,6 +337,13 @@ export const WriteRulesFileCommandSchema = z.strictObject({
   fileDigest: z.string().min(1).optional(),
 });
 
+// Apply or ignore the Plan check-in you were shown, named by `through`.
+export const PlanCheckInCommandSchema = z.strictObject({
+  commandId: CommandIdSchema,
+  through: z.number().int().positive(),
+  decision: z.enum(['apply', 'ignore']),
+});
+
 // Everything finished up to `through` has been seen in the inbox.
 export const InboxSeenCommandSchema = z.strictObject({
   commandId: CommandIdSchema,
@@ -583,6 +590,7 @@ export type ScheduleActionCommand = z.infer<typeof ScheduleActionCommandSchema>;
 export type AddRuleCommand = z.infer<typeof AddRuleCommandSchema>;
 export type RuleActionCommand = z.infer<typeof RuleActionCommandSchema>;
 export type WriteRulesFileCommand = z.infer<typeof WriteRulesFileCommandSchema>;
+export type PlanCheckInCommand = z.infer<typeof PlanCheckInCommandSchema>;
 export type InboxSeenCommand = z.infer<typeof InboxSeenCommandSchema>;
 export type WriteBriefFileCommand = z.infer<typeof WriteBriefFileCommandSchema>;
 export type CommandErrorCode = z.infer<typeof CommandErrorCodeSchema>;

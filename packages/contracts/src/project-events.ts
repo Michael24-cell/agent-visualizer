@@ -175,6 +175,14 @@ export const ProjectEventSchema = z.discriminatedUnion('type', [
       count: z.number().int().nonnegative(),
     }),
   ),
+  // A Plan check-in was applied or ignored; the next starts after it.
+  projectEvent(
+    'plan.checked_in',
+    z.strictObject({
+      through: z.number().int().positive(),
+      applied: z.boolean(),
+    }),
+  ),
   projectEvent(
     'inbox.seen',
     z.strictObject({ through: z.number().int().nonnegative() }),

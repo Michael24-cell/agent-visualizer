@@ -38,6 +38,7 @@ import {
   type ChangeWho,
 } from './project-changes';
 import { DocumentSection } from './document-section';
+import { PlanCheckInCard } from './plan-check-in-view';
 import {
   documentChanges,
   editorLabel,
@@ -678,6 +679,11 @@ function PlanView({
         the coordinator (“Features: offline sync”). Tasks below are the work
         derived from it.
       </p>
+      <PlanCheckInCard
+        project={project}
+        onProject={onProject}
+        onError={onError}
+      />
       <DocumentChanges project={project} document="plan" />
       <div className="doc">
         {PlanSectionIdSchema.options.map((sectionId) => {

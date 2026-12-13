@@ -565,6 +565,13 @@ export function applyProjectEvent(
       break;
     }
 
+    case 'plan.checked_in':
+      next.planCheckedThrough = Math.max(
+        next.planCheckedThrough ?? 0,
+        event.payload.through,
+      );
+      break;
+
     case 'rules.file_written':
       // Recorded for History; the file itself is the state.
       break;

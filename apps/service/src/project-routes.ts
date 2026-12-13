@@ -27,6 +27,7 @@ import {
   UsageReportSchema,
   ScheduleActionCommandSchema,
   AddRuleCommandSchema,
+  PlanCheckInCommandSchema,
   RulesFileStatusSchema,
   WriteRulesFileCommandSchema,
   RuleActionCommandSchema,
@@ -641,6 +642,22 @@ export function registerProjectRoutes(
           params.data.scheduleId,
           body.data,
         ),
+      );
+      if (!result.ok) return reply.code(result.status).send(result.body);
+      return CommandResponseSchema.parse(result.value);
+    },
+  );
+
+  service.post(
+    '/api/projects/:projectId/plan/check-in',
+    async (request, reply) => {
+      const params = ProjectParams.safeParse(request.params);
+      const body = PlanCheckInCommandSchema.safeParse(request.body);
+      if (!params.success || !body.success) {
+        return reply.code(400).send(invalid('plan check-in'));
+      }
+      const result = handle(() =>
+        projects.decidePlanCheckIn(params.data.projectId, body.data),
       );
       if (!result.ok) return reply.code(result.status).send(result.body);
       return CommandResponseSchema.parse(result.value);

@@ -743,6 +743,25 @@ export async function writeRulesFile(
   );
 }
 
+export async function decidePlanCheckIn(
+  projectId: string,
+  through: number,
+  decision: 'apply' | 'ignore',
+): Promise<CommandResponse> {
+  return CommandResponseSchema.parse(
+    await (
+      await request(`/api/projects/${projectId}/plan/check-in`, {
+        method: 'POST',
+        body: JSON.stringify({
+          commandId: crypto.randomUUID(),
+          through,
+          decision,
+        }),
+      })
+    ).json(),
+  );
+}
+
 export async function markInboxSeen(
   projectId: string,
   through: number,

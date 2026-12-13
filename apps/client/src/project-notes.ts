@@ -1,5 +1,6 @@
 import {
   BRIEF_REQUIRED_FIELDS,
+  planCheckIn,
   type DocumentEditSource,
   type ProjectEvent,
   type ProjectResponse,
@@ -130,6 +131,8 @@ export function planNote(project: ProjectResponse): string {
   const doc = sections
     ? `${sections} ${sections === 1 ? 'section' : 'sections'}`
     : 'empty';
+  const check = planCheckIn(project.projection);
+  if (check?.changes.length) return `check-in ready · ${doc}`;
   if (!current) return `${doc} · no tasks yet`;
   return `${doc} · tasks v${current.version} ${
     current.assignedAtSequence ? 'assigned' : 'proposed'

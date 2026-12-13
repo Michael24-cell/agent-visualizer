@@ -176,8 +176,10 @@ each thing, nothing on screen that does not help you decide or act.
       At most 40, 300 characters each; dismissed ones are not proposed again.
       Rules can be saved into AGENTS.md and CLAUDE.md for Codex and Claude
       Code used directly: only Harness's marked block changes, on your click.
-- [ ] **Plan check-ins.** After a stretch of work, suggest updating the plan
-      from what was done; you accept or ignore it.
+- [x] **Plan check-ins.** After three finished tasks (or when all work is
+      finished) the Plan panel suggests edits from what was recorded, with no
+      model call: features a done task covered are marked done, extra work
+      is added as done, failures go under Risks. Update the Plan or not now.
 - [ ] **Design pass.** One visual language across Home, workspace, Map,
       Review and Usage. Tested by someone seeing it cold. Known: the start
       screen runs off the right edge in a narrow window.

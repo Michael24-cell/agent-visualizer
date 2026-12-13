@@ -49,6 +49,8 @@ export const ProjectProjectionSchema = z.strictObject({
   schedules: z.record(z.string(), ScheduleSchema).optional(),
   // What agents learned, proposed or accepted. Absent before rules.
   rules: z.record(z.string(), RuleSchema).optional(),
+  // Finished work up to this sequence has had its Plan check-in.
+  planCheckedThrough: z.number().int().nonnegative().optional(),
   // Finished tasks up to this sequence have been seen in the inbox.
   inboxSeenThrough: z.number().int().nonnegative().optional(),
   // What the Planner's own model calls used, by model id.
