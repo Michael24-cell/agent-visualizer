@@ -151,6 +151,14 @@ each thing, nothing on screen that does not help you decide or act.
       and is refused if the file or the Overview changed since you looked.
       The write stays inside the folder (no `..`, no `.git`, no symlinked
       escape) and is recorded in History.
+- [x] **Repeating tasks and the inbox.** Any prompt can be repeated
+      (weekdays, daily, weekly, or every few hours) by one agent. Each run
+      is a new task, starts within about 30 seconds of its time while
+      Harness is open, and is skipped with a reason if the agent is busy or
+      the project has no folder. A run missed while Harness was closed
+      happens once on the next start. The Inbox lists finished work newest
+      first, marks what arrived since you last looked, and holds the
+      repeating list with pause, resume and remove.
 - [ ] **Usage.** One view: tokens and cost over time, per agent and per
       task, with the limit marked. Today it is a chip on each pane, and
       tasks done by Claude Code or Codex record no usage at all; read it

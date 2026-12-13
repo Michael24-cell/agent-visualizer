@@ -2,6 +2,7 @@ import {
   AGENT_ENGINES,
   PLAN_SECTIONS,
   PLANNING_DEPTHS,
+  describeCadence,
   TRUST_POLICIES,
   type ProjectEvent,
 } from '@harness/contracts';
@@ -284,6 +285,37 @@ export function buildChanges(events: readonly ProjectEvent[]): ChangeEntry[] {
           title: `Folder: ${event.payload.repository.name}`,
           detail: event.payload.repository.path,
         });
+        break;
+      case 'schedule.created':
+        entries.push({
+          ...base,
+          kind: 'setting',
+          title: `Repeat: ${describeCadence(event.payload.schedule.cadence)}`,
+          detail: event.payload.schedule.objective,
+        });
+        break;
+      case 'schedule.state_changed':
+        entries.push({
+          ...base,
+          kind: 'setting',
+          title:
+            event.payload.to === 'paused'
+              ? 'Repeat paused'
+              : event.payload.to === 'removed'
+                ? 'Repeat removed'
+                : 'Repeat resumed',
+        });
+        break;
+      case 'schedule.ran':
+        if (event.payload.run.outcome === 'skipped')
+          entries.push({
+            ...base,
+            kind: 'setting',
+            title: 'Repeat skipped',
+            ...(event.payload.run.reason
+              ? { detail: event.payload.run.reason }
+              : {}),
+          });
         break;
       case 'brief.file_written':
         entries.push({

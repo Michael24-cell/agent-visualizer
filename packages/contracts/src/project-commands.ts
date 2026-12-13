@@ -1,8 +1,10 @@
 import { z } from 'zod';
+import { CadenceSchema } from './schedule.js';
 import { TaskIdSchema } from './ids.js';
 import { CapabilityCategorySchema } from './experience.js';
 import { ProjectEventSchema } from './project-events.js';
 import {
+  AgentIdSchema,
   BriefRequestIdSchema,
   CommandIdSchema,
   MethodIdSchema,
@@ -293,6 +295,25 @@ export const WriteBriefFileCommandSchema = z.strictObject({
   replaceDigest: z.string().min(1).optional(),
 });
 
+// A repeating task for one agent.
+export const CreateScheduleCommandSchema = z.strictObject({
+  ...CommandBaseShape,
+  agentId: AgentIdSchema,
+  objective: z.string().trim().min(1).max(2_000),
+  cadence: CadenceSchema,
+});
+
+export const ScheduleActionCommandSchema = z.strictObject({
+  ...CommandBaseShape,
+  action: z.enum(['pause', 'resume', 'remove']),
+});
+
+// Everything finished up to `through` has been seen in the inbox.
+export const InboxSeenCommandSchema = z.strictObject({
+  commandId: CommandIdSchema,
+  through: z.number().int().nonnegative(),
+});
+
 export const CommandErrorCodeSchema = z.enum([
   'invalid_command',
   'not_found',
@@ -528,6 +549,9 @@ export type ApplyMethodCommand = z.infer<typeof ApplyMethodCommandSchema>;
 export type MethodOverrideCommand = z.infer<typeof MethodOverrideCommandSchema>;
 export type BriefFieldCommand = z.infer<typeof BriefFieldCommandSchema>;
 export type BriefFileStatus = z.infer<typeof BriefFileStatusSchema>;
+export type CreateScheduleCommand = z.infer<typeof CreateScheduleCommandSchema>;
+export type ScheduleActionCommand = z.infer<typeof ScheduleActionCommandSchema>;
+export type InboxSeenCommand = z.infer<typeof InboxSeenCommandSchema>;
 export type WriteBriefFileCommand = z.infer<typeof WriteBriefFileCommandSchema>;
 export type CommandErrorCode = z.infer<typeof CommandErrorCodeSchema>;
 export type CommandReceipt = z.infer<typeof CommandReceiptSchema>;

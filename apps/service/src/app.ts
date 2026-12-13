@@ -295,6 +295,17 @@ export function createService(
   const engineTimer = setInterval(() => void refreshEngines(), 30_000);
   engineTimer.unref();
   service.addHook('onClose', async () => clearInterval(engineTimer));
+  // Repeating tasks: checked twice a minute, so a run starts within about
+  // 30 seconds of its time while Harness is running.
+  const scheduleTimer = setInterval(() => {
+    try {
+      projects.runDueSchedules();
+    } catch (error) {
+      service.log.error({ err: error }, 'Repeating tasks were not checked.');
+    }
+  }, 30_000);
+  scheduleTimer.unref();
+  service.addHook('onClose', async () => clearInterval(scheduleTimer));
   if (config.demoProject) projects.ensureDemoProject();
   projects.recoverInterruptedRuns();
   const foundationRecord: FoundationRecord = {

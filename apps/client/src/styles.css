@@ -7869,6 +7869,141 @@ button.change-title:hover {
   display: grid;
   overflow: auto;
 }
+/* Inbox: what finished, and work that repeats. */
+.inbox-view {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 14px 20px;
+}
+.inbox-section {
+  margin-top: 16px;
+}
+.inbox-section h3,
+.repeat-form h3 {
+  margin: 0 0 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.inbox-note {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.inbox-list,
+.schedule-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.inbox-row {
+  border-bottom: 1px solid var(--hairline);
+}
+.inbox-open {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 10px 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.inbox-open:hover .inbox-title {
+  text-decoration: underline;
+}
+.inbox-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 14px;
+}
+.inbox-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cyan);
+}
+.inbox-state,
+.inbox-facts,
+.inbox-reason {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.inbox-state.state-done {
+  color: var(--green);
+}
+.inbox-state.state-failed {
+  color: var(--coral);
+}
+.inbox-state.state-stopped {
+  color: var(--warning);
+}
+.schedule-row {
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--hairline);
+}
+.schedule-row.state-paused .schedule-objective {
+  color: var(--text-muted);
+}
+.schedule-objective {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.schedule-meta {
+  margin: 3px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.schedule-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+.repeat-form {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.repeat-form label > span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.repeat-form textarea,
+.repeat-form select,
+.repeat-form input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--canvas-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.repeat-form textarea {
+  resize: vertical;
+}
+.repeat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
 /* Saving the Overview into the folder. */
 .brief-save {
   margin-top: 18px;

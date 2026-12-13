@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EventIdSchema, ProjectIdSchema, TaskIdSchema } from './ids.js';
+import { ScheduleSchema } from './schedule.js';
 import {
   AgentIdSchema,
   AskIdSchema,
@@ -43,6 +44,10 @@ export const ProjectProjectionSchema = z.strictObject({
   checks: z.record(z.string(), CheckSchema),
   outputs: z.record(z.string(), OutputSchema),
   activities: z.record(z.string(), ActivitySchema),
+  // Work that repeats. Absent on projections saved before schedules.
+  schedules: z.record(z.string(), ScheduleSchema).optional(),
+  // Finished tasks up to this sequence have been seen in the inbox.
+  inboxSeenThrough: z.number().int().nonnegative().optional(),
   // What the Planner's own model calls used, by model id.
   plannerUsage: z.record(z.string(), TokenTotalsSchema).optional(),
   lastSequence: z.number().int().positive(),

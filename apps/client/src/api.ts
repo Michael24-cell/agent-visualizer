@@ -7,6 +7,7 @@ import {
   PromptsPageSchema,
   BriefFileStatusSchema,
   type BriefFileStatus,
+  type Cadence,
   type PromptsPage,
   MethodDefinitionSchema,
   ProjectEventsPageSchema,
@@ -619,6 +620,59 @@ export async function writeBriefFile(
             ? { replaceDigest: input.replaceDigest }
             : {}),
         }),
+      })
+    ).json(),
+  );
+}
+
+export async function createSchedule(
+  projectId: string,
+  input: {
+    expectedSequence: number;
+    agentId: string;
+    objective: string;
+    cadence: Cadence;
+  },
+): Promise<CommandResponse> {
+  return CommandResponseSchema.parse(
+    await (
+      await request(`/api/projects/${projectId}/schedules`, {
+        method: 'POST',
+        body: JSON.stringify({ commandId: crypto.randomUUID(), ...input }),
+      })
+    ).json(),
+  );
+}
+
+export async function changeSchedule(
+  projectId: string,
+  scheduleId: string,
+  expectedSequence: number,
+  action: 'pause' | 'resume' | 'remove',
+): Promise<CommandResponse> {
+  return CommandResponseSchema.parse(
+    await (
+      await request(`/api/projects/${projectId}/schedules/${scheduleId}`, {
+        method: 'POST',
+        body: JSON.stringify({
+          commandId: crypto.randomUUID(),
+          expectedSequence,
+          action,
+        }),
+      })
+    ).json(),
+  );
+}
+
+export async function markInboxSeen(
+  projectId: string,
+  through: number,
+): Promise<CommandResponse> {
+  return CommandResponseSchema.parse(
+    await (
+      await request(`/api/projects/${projectId}/inbox/seen`, {
+        method: 'POST',
+        body: JSON.stringify({ commandId: crypto.randomUUID(), through }),
       })
     ).json(),
   );

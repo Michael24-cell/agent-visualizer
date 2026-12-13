@@ -22,6 +22,10 @@ import {
   MessagesPageSchema,
   MessagesQuerySchema,
   PromptsPageSchema,
+  CreateScheduleCommandSchema,
+  ScheduleActionCommandSchema,
+  InboxSeenCommandSchema,
+  ScheduleIdSchema,
   BriefFileQuerySchema,
   BriefFileStatusSchema,
   WriteBriefFileCommandSchema,
@@ -583,6 +587,59 @@ export function registerProjectRoutes(
       return reply
         .code(result.value.receipt.replayed ? 200 : 201)
         .send(CommandResponseSchema.parse(result.value));
+    },
+  );
+
+  service.post('/api/projects/:projectId/schedules', async (request, reply) => {
+    const params = ProjectParams.safeParse(request.params);
+    const body = CreateScheduleCommandSchema.safeParse(request.body);
+    if (!params.success || !body.success) {
+      return reply.code(400).send(invalid('schedule'));
+    }
+    const result = handle(() =>
+      projects.createSchedule(params.data.projectId, body.data),
+    );
+    if (!result.ok) return reply.code(result.status).send(result.body);
+    return reply
+      .code(result.value.receipt.replayed ? 200 : 201)
+      .send(CommandResponseSchema.parse(result.value));
+  });
+
+  service.post(
+    '/api/projects/:projectId/schedules/:scheduleId',
+    async (request, reply) => {
+      const params = ProjectParams.extend({
+        scheduleId: ScheduleIdSchema,
+      }).safeParse(request.params);
+      const body = ScheduleActionCommandSchema.safeParse(request.body);
+      if (!params.success || !body.success) {
+        return reply.code(400).send(invalid('schedule change'));
+      }
+      const result = handle(() =>
+        projects.changeSchedule(
+          params.data.projectId,
+          params.data.scheduleId,
+          body.data,
+        ),
+      );
+      if (!result.ok) return reply.code(result.status).send(result.body);
+      return CommandResponseSchema.parse(result.value);
+    },
+  );
+
+  service.post(
+    '/api/projects/:projectId/inbox/seen',
+    async (request, reply) => {
+      const params = ProjectParams.safeParse(request.params);
+      const body = InboxSeenCommandSchema.safeParse(request.body);
+      if (!params.success || !body.success) {
+        return reply.code(400).send(invalid('inbox update'));
+      }
+      const result = handle(() =>
+        projects.markInboxSeen(params.data.projectId, body.data),
+      );
+      if (!result.ok) return reply.code(result.status).send(result.body);
+      return CommandResponseSchema.parse(result.value);
     },
   );
 

@@ -22,10 +22,13 @@ export function PromptsView({
   project,
   onReuse,
   onOpenRoom,
+  onRepeat,
 }: {
   project: ProjectResponse;
   onReuse: (roomId: string, text: string) => void;
   onOpenRoom: (roomId: string) => void;
+  // Opens the inbox's repeat form with this prompt filled in.
+  onRepeat?: (roomId: string, text: string) => void;
 }) {
   const projectId = project.projection.projectId;
   const [query, setQuery] = useState('');
@@ -177,6 +180,15 @@ export function PromptsView({
                 >
                   Reuse
                 </button>
+                {onRepeat ? (
+                  <button
+                    type="button"
+                    className="secondary-action small"
+                    onClick={() => onRepeat(result.roomId, message.body)}
+                  >
+                    Repeat…
+                  </button>
+                ) : null}
               </div>
             </li>
           );

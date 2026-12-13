@@ -1,5 +1,11 @@
 import { z } from 'zod';
 import {
+  ScheduleRunSchema,
+  ScheduleSchema,
+  ScheduleStateSchema,
+} from './schedule.js';
+import { ScheduleIdSchema } from './project-ids.js';
+import {
   CorrelationIdSchema,
   EventIdSchema,
   ProjectIdSchema,
@@ -111,6 +117,31 @@ export const ProjectEventSchema = z.discriminatedUnion('type', [
       // True when a file was already there and you chose to replace it.
       replaced: z.boolean(),
     }),
+  ),
+  projectEvent(
+    'schedule.created',
+    z.strictObject({ schedule: ScheduleSchema }),
+  ),
+  projectEvent(
+    'schedule.state_changed',
+    z.strictObject({
+      scheduleId: ScheduleIdSchema,
+      to: ScheduleStateSchema,
+      // Resuming counts from now, so missed runs are not made up.
+      nextRunAt: z.iso.datetime().optional(),
+    }),
+  ),
+  projectEvent(
+    'schedule.ran',
+    z.strictObject({
+      scheduleId: ScheduleIdSchema,
+      run: ScheduleRunSchema,
+      nextRunAt: z.iso.datetime(),
+    }),
+  ),
+  projectEvent(
+    'inbox.seen',
+    z.strictObject({ through: z.number().int().nonnegative() }),
   ),
   projectEvent(
     'project.planning_depth_changed',

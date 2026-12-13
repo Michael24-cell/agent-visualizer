@@ -1,4 +1,5 @@
 import {
+  SCHEDULE_RUNS_KEPT,
   BriefFieldIdSchema,
   ProjectProjectionSchema,
   parseProjectEvent,
@@ -464,6 +465,86 @@ export function applyProjectEvent(
         );
       }
       next.project = { ...next.project, trust: event.payload.trust };
+      break;
+    }
+
+    case 'schedule.created': {
+      const schedule = event.payload.schedule;
+      const schedules = { ...(next.schedules ?? {}) };
+      if (schedules[schedule.id]) {
+        throw new ProjectionError(
+          'invalid_payload',
+          `Schedule ${schedule.id} already exists.`,
+        );
+      }
+      if (!next.agents[schedule.agentId]) {
+        throw new ProjectionError(
+          'invalid_payload',
+          `Agent ${schedule.agentId} does not exist.`,
+        );
+      }
+      schedules[schedule.id] = {
+        ...schedule,
+        createdAtSequence: sequence,
+        lastSequence: sequence,
+      };
+      next.schedules = schedules;
+      break;
+    }
+
+    case 'schedule.state_changed': {
+      const current = next.schedules?.[event.payload.scheduleId];
+      if (!current || current.state === 'removed') {
+        throw new ProjectionError(
+          'invalid_payload',
+          `Schedule ${event.payload.scheduleId} is not there.`,
+        );
+      }
+      if (current.state === event.payload.to) {
+        throw new ProjectionError(
+          'invalid_payload',
+          `Schedule is already ${event.payload.to}.`,
+        );
+      }
+      next.schedules = {
+        ...next.schedules,
+        [current.id]: {
+          ...current,
+          state: event.payload.to,
+          ...(event.payload.nextRunAt
+            ? { nextRunAt: event.payload.nextRunAt }
+            : {}),
+          lastSequence: sequence,
+        },
+      };
+      break;
+    }
+
+    case 'schedule.ran': {
+      const current = next.schedules?.[event.payload.scheduleId];
+      if (!current || current.state !== 'active') {
+        throw new ProjectionError(
+          'invalid_payload',
+          `Schedule ${event.payload.scheduleId} is not active.`,
+        );
+      }
+      next.schedules = {
+        ...next.schedules,
+        [current.id]: {
+          ...current,
+          nextRunAt: event.payload.nextRunAt,
+          runs: [...current.runs, event.payload.run].slice(-SCHEDULE_RUNS_KEPT),
+          lastSequence: sequence,
+        },
+      };
+      break;
+    }
+
+    case 'inbox.seen': {
+      next.inboxSeenThrough = Math.max(
+        next.inboxSeenThrough ?? 0,
+        Math.min(event.payload.through, sequence),
+      );
       break;
     }
 

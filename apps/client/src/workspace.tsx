@@ -50,6 +50,8 @@ import { MapView } from './map-view';
 import { ReviewView } from './review-view';
 import { ProjectDetail, type DetailItem } from './project-panel';
 import { PromptsView } from './prompts-view';
+import { InboxView, type RepeatDraft } from './inbox-view';
+import { unseenCount } from './inbox-model';
 import { roomToFollow, stagePanel } from './stage-panel';
 
 // The project screen, conversation first: the conversation fills the
@@ -62,7 +64,7 @@ const MAX_PANES = 2;
 // Panels that need more room than a column: Review's diffs, the Map.
 const WIDE_PANELS: readonly Panel[] = ['review', 'map'];
 
-type Panel = DetailItem | 'review' | 'map' | 'prompts';
+type Panel = DetailItem | 'review' | 'map' | 'prompts' | 'inbox';
 
 function targetName(target: LiveTarget): string {
   return target.kind === 'agent' ? target.agent.name : 'Planner';
@@ -133,6 +135,8 @@ export function Workspace({
   >({});
   // Text put back into a room's message box from the Prompts list.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  // A prompt to repeat, carried from the Prompts list to the inbox form.
+  const [repeatDraft, setRepeatDraft] = useState<RepeatDraft>();
   const openArtifact = (path: string) => {
     setArtifact(path);
     openPanel('artifacts');
@@ -284,6 +288,11 @@ export function Workspace({
       id: 'prompts',
       label: 'Prompts',
       note: 'what you asked, and what came of it',
+    },
+    {
+      id: 'inbox',
+      label: 'Inbox',
+      note: inboxNote(project),
     },
   ];
   // Everything else, a click further away.
@@ -694,6 +703,13 @@ export function Workspace({
           <PromptsView
             project={project}
             onOpenRoom={(roomId) => show(roomId)}
+            onRepeat={(roomId, text) => {
+              setRepeatDraft({
+                objective: text,
+                ...(roomId !== 'coordinator' ? { agentId: roomId } : {}),
+              });
+              openPanel('inbox');
+            }}
             onReuse={(roomId, text) => {
               setDrafts((current) => ({ ...current, [roomId]: text }));
               show(roomId);
@@ -701,10 +717,36 @@ export function Workspace({
           />
         </aside>
       ) : null}
+      {detail === 'inbox' ? (
+        <aside className="detail detail-inbox" aria-label="Inbox">
+          <header className="detail-header">
+            <strong>Inbox</strong>
+            <button
+              type="button"
+              className="pane-close"
+              aria-label="Close Inbox"
+              onClick={() => {
+                setRepeatDraft(undefined);
+                openPanel(undefined);
+              }}
+            >
+              ×
+            </button>
+          </header>
+          <InboxView
+            project={project}
+            draft={repeatDraft}
+            onProject={updateProject}
+            onError={onError}
+            onOpenAgent={(agentId) => show(agentId)}
+          />
+        </aside>
+      ) : null}
       {detail &&
       detail !== 'review' &&
       detail !== 'map' &&
-      detail !== 'prompts' ? (
+      detail !== 'prompts' &&
+      detail !== 'inbox' ? (
         <ProjectDetail
           item={detail}
           artifact={artifact}
@@ -722,6 +764,18 @@ export function Workspace({
       ) : null}
     </div>
   );
+}
+
+function inboxNote(project: ProjectResponse): string {
+  const fresh = unseenCount(project);
+  const repeating = Object.values(project.projection.schedules ?? {}).filter(
+    (schedule) => schedule.state === 'active',
+  ).length;
+  const parts = [
+    fresh ? `${fresh} new` : 'results as work ends',
+    repeating ? `${repeating} repeating` : undefined,
+  ].filter(Boolean);
+  return parts.join(' · ');
 }
 
 // An agent whose task an outside tool is doing says so in the list.

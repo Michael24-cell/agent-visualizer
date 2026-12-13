@@ -45,6 +45,13 @@ import {
   type MessageIntent,
   type MessagesQuery,
   type BriefFileStatus,
+  type CreateScheduleCommand,
+  type ScheduleActionCommand,
+  type InboxSeenCommand,
+  ScheduleIdSchema,
+  CommandIdSchema,
+  nextRunAfter,
+  describeCadence,
   type WriteBriefFileCommand,
   type PlanningDepth,
   type Message,
@@ -196,6 +203,10 @@ export function commandErrorStatus(code: CommandErrorCode): number {
       return 400;
   }
 }
+
+// Repeating tasks per project; enough for a morning routine, few enough
+// that a forgotten one is easy to find.
+const MAX_SCHEDULES = 20;
 
 function safe(value: string): string {
   return value.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 100);
@@ -3505,6 +3516,249 @@ export class ProjectService {
       );
       return batch.commit();
     });
+  }
+
+  // --- Work that repeats ----------------------------------------------------
+
+  createSchedule(
+    projectId: ProjectId,
+    command: CreateScheduleCommand,
+  ): CommandResponse {
+    return this.run(command.commandId, projectId, () => {
+      const projection = this.requireProjection(projectId);
+      this.assertSequence(
+        'Project',
+        projection.lastSequence,
+        command.expectedSequence,
+      );
+      if (!projection.agents[command.agentId]) {
+        throw new ProjectCommandError('not_found', 'Agent was not found.');
+      }
+      const active = Object.values(projection.schedules ?? {}).filter(
+        (schedule) => schedule.state !== 'removed',
+      );
+      if (active.length >= MAX_SCHEDULES) {
+        throw new ProjectCommandError(
+          'invalid_command',
+          `A project can repeat at most ${MAX_SCHEDULES} tasks. Remove one first.`,
+        );
+      }
+      const scheduleId = ScheduleIdSchema.parse(
+        `schedule_${safe(command.commandId)}`,
+      );
+      const batch = new ProjectBatch(
+        this.store,
+        projectId,
+        command.commandId,
+        this.now(),
+        projection,
+      );
+      batch.emit(
+        'schedule.created',
+        {
+          schedule: {
+            id: scheduleId,
+            agentId: command.agentId,
+            objective: command.objective,
+            cadence: command.cadence,
+            state: 'active',
+            nextRunAt: nextRunAfter(
+              command.cadence,
+              new Date(this.now()),
+            ).toISOString(),
+            runs: [],
+            createdAtSequence: batch.nextSequence(),
+            lastSequence: batch.nextSequence(),
+          },
+        },
+        { source: 'user' },
+      );
+      batch.created('schedules', scheduleId);
+      return batch.commit();
+    });
+  }
+
+  changeSchedule(
+    projectId: ProjectId,
+    scheduleId: string,
+    command: ScheduleActionCommand,
+  ): CommandResponse {
+    return this.run(command.commandId, projectId, () => {
+      const projection = this.requireProjection(projectId);
+      const schedule = projection.schedules?.[scheduleId];
+      if (!schedule || schedule.state === 'removed') {
+        throw new ProjectCommandError('not_found', 'Schedule was not found.');
+      }
+      this.assertSequence(
+        'Schedule',
+        schedule.lastSequence,
+        command.expectedSequence,
+      );
+      const to =
+        command.action === 'pause'
+          ? 'paused'
+          : command.action === 'resume'
+            ? 'active'
+            : 'removed';
+      if (schedule.state === to) {
+        throw new ProjectCommandError(
+          'invalid_transition',
+          `It is already ${to === 'active' ? 'running' : to}.`,
+        );
+      }
+      const batch = new ProjectBatch(
+        this.store,
+        projectId,
+        command.commandId,
+        this.now(),
+        projection,
+      );
+      batch.emit(
+        'schedule.state_changed',
+        {
+          scheduleId: schedule.id,
+          to,
+          ...(to === 'active'
+            ? {
+                nextRunAt: nextRunAfter(
+                  schedule.cadence,
+                  new Date(this.now()),
+                ).toISOString(),
+              }
+            : {}),
+        },
+        { source: 'user' },
+      );
+      return batch.commit();
+    });
+  }
+
+  markInboxSeen(projectId: ProjectId, command: InboxSeenCommand) {
+    return this.run(command.commandId, projectId, () => {
+      const projection = this.requireProjection(projectId);
+      const batch = new ProjectBatch(
+        this.store,
+        projectId,
+        command.commandId,
+        this.now(),
+        projection,
+      );
+      // Never moves back: the projection keeps the highest mark seen.
+      batch.emit(
+        'inbox.seen',
+        { through: Math.min(command.through, projection.lastSequence) },
+        { source: 'user' },
+      );
+      return batch.commit();
+    });
+  }
+
+  // Starts every repeating task that is due, in every project. Called on a
+  // timer while the service runs; a run missed while it was off happens
+  // once on the next check, then the schedule continues from now.
+  runDueSchedules(): number {
+    const now = new Date(this.now());
+    let started = 0;
+    for (const projection of this.store.listProjections()) {
+      for (const schedule of Object.values(projection.schedules ?? {})) {
+        if (schedule.state !== 'active') continue;
+        if (Date.parse(schedule.nextRunAt) > now.getTime()) continue;
+        try {
+          if (this.runSchedule(projection.projectId, schedule.id, now))
+            started += 1;
+        } catch (error) {
+          // One project's trouble must not stop the others' schedules.
+          console.error(`Schedule ${schedule.id} did not run:`, error);
+        }
+      }
+    }
+    return started;
+  }
+
+  private runSchedule(
+    projectId: ProjectId,
+    scheduleId: string,
+    now: Date,
+  ): boolean {
+    const projection = this.requireProjection(projectId);
+    const schedule = projection.schedules?.[scheduleId];
+    if (!schedule || schedule.state !== 'active') return false;
+    const agent = projection.agents[schedule.agentId];
+    const thread = agent ? projection.threads[agent.threadId] : undefined;
+    const current = agent?.currentTaskId
+      ? projection.tasks[agent.currentTaskId]
+      : undefined;
+    const nextRunAt = nextRunAfter(schedule.cadence, now).toISOString();
+    const batch = new ProjectBatch(
+      this.store,
+      projectId,
+      randomUUID(),
+      now.toISOString(),
+      projection,
+    );
+    const skip = (reason: string) => {
+      batch.emit(
+        'schedule.ran',
+        {
+          scheduleId: schedule.id,
+          run: { at: now.toISOString(), outcome: 'skipped', reason },
+          nextRunAt,
+        },
+        { source: 'system' },
+      );
+      if (thread)
+        batch.post(
+          thread,
+          systemAuthor,
+          `Skipped a repeat of "${schedule.objective.split('\n')[0]!.slice(0, 80)}": ${reason}`,
+        );
+      batch.commit();
+      return false;
+    };
+    if (!agent || !thread || thread.state !== 'open')
+      return skip('its agent is gone.');
+    if (current && ['waiting', 'working', 'needs_you'].includes(current.state))
+      return skip(`${agent.name} was still on "${current.title}".`);
+    if (!projection.project.repository)
+      return skip('the project has no folder attached.');
+    const messageId = batch.post(
+      thread,
+      systemAuthor,
+      `Repeat (${describeCadence(schedule.cadence).toLowerCase()}): ${schedule.objective}`,
+    );
+    this.buildReply(
+      batch,
+      projectId,
+      thread,
+      {
+        commandId: CommandIdSchema.parse(randomUUID()),
+        expectedSequence: thread.lastSequence,
+        body: schedule.objective,
+        intent: 'start_work',
+      },
+      messageId,
+    );
+    const task = Object.values(batch.current.tasks).find(
+      (candidate) => candidate.originMessageId === messageId,
+    );
+    batch.emit(
+      'schedule.ran',
+      {
+        scheduleId: schedule.id,
+        run: task
+          ? { at: now.toISOString(), outcome: 'started', taskId: task.id }
+          : {
+              at: now.toISOString(),
+              outcome: 'skipped',
+              reason: 'the agent did not take the task.',
+            },
+        nextRunAt,
+      },
+      { source: 'system' },
+    );
+    batch.commit();
+    if (task && this.isLive) this.reconcileLiveRuns(projectId);
+    return Boolean(task);
   }
 
   private briefFolder(projection: ProjectProjection): string {
