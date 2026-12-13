@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -33,6 +34,14 @@ import {
   commandRuleFor,
 } from '@harness/contracts';
 import { Markdown } from './markdown';
+import {
+  NO_RECALL,
+  caretAllowsRecall,
+  recallStep,
+  sentPrompts,
+  suggestNext,
+  type Recall,
+} from './composer-help';
 import {
   ApiError,
   advanceAgent,
@@ -856,6 +865,8 @@ export function LivePane({
   onNeedFolder,
   context = [],
   onContext,
+  draft,
+  onDraftTaken,
 }: {
   project: ProjectResponse;
   target: LiveTarget;
@@ -871,6 +882,9 @@ export function LivePane({
   // and artifacts can attach to the pane you are typing in.
   context?: readonly MessageContext[];
   onContext?: (next: readonly MessageContext[]) => void;
+  // Text to put in the message box once (from the Prompts list).
+  draft?: string | undefined;
+  onDraftTaken?: () => void;
 }) {
   const projectId = project.projection.projectId;
   const threadRef = liveTargetId(target);
@@ -897,9 +911,31 @@ export function LivePane({
     return () => clearInterval(timer);
   }, [agentWorking]);
   const [value, setValue] = useState('');
+  // Walking back through what you sent here with ↑ / ↓.
+  const [recall, setRecall] = useState<Recall>(NO_RECALL);
   const [feedback, setFeedback] = useState<string>();
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // A draft from the Prompts list goes into the box once, while rendering
+  // (not in an effect), then the box takes focus.
+  const [takenDraft, setTakenDraft] = useState<string>();
+  if (draft !== takenDraft) {
+    setTakenDraft(draft);
+    if (draft !== undefined) {
+      setValue(draft);
+      setRecall(NO_RECALL);
+    }
+  }
+  useEffect(() => {
+    if (takenDraft === undefined) return;
+    onDraftTaken?.();
+    const node = inputRef.current;
+    if (!node) return;
+    node.focus();
+    node.selectionStart = node.selectionEnd = node.value.length;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [takenDraft]);
 
   // Latest page on open (the pane is keyed by thread, so opening another
   // thread mounts a fresh pane); newer messages after each command.
@@ -1018,6 +1054,7 @@ export function LivePane({
       await appendNewer();
       setFeedback(done);
       setValue('');
+      setRecall(NO_RECALL);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         // Something moved this thread first. Refresh and let the user retry.
@@ -1086,11 +1123,49 @@ export function LivePane({
     ).then(() => onContext?.([]));
   };
 
+  // Read again only when the project or the room changes.
+  const suggestion = useMemo(
+    () => (loaded ? suggestNext(project, target) : undefined),
+    [loaded, project, target],
+  );
+
   const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       submit();
+      return;
     }
+    // Tab takes the suggestion only into an empty box; otherwise it moves
+    // focus as usual.
+    if (
+      event.key === 'Tab' &&
+      !event.shiftKey &&
+      !value &&
+      suggestion !== undefined
+    ) {
+      event.preventDefault();
+      setValue(suggestion);
+      return;
+    }
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey)
+      return;
+    const direction = event.key === 'ArrowUp' ? 'older' : 'newer';
+    const box = event.currentTarget;
+    if (
+      !caretAllowsRecall(value, box.selectionStart, box.selectionEnd, direction)
+    )
+      return;
+    const step = recallStep(sentPrompts(messages), recall, value, direction);
+    if (!step) return;
+    event.preventDefault();
+    setRecall(step.recall);
+    setValue(step.value);
+    // Put the cursor at the end, so the next ↑ or ↓ keeps walking.
+    requestAnimationFrame(() => {
+      const node = inputRef.current;
+      if (node) node.selectionStart = node.selectionEnd = node.value.length;
+    });
   };
 
   const title = liveTargetTitle(target);
@@ -1562,18 +1637,21 @@ export function LivePane({
             rows={1}
             value={value}
             placeholder={
-              target.kind === 'agent'
-                ? currentTask &&
-                  ['waiting', 'working', 'needs_you'].includes(
-                    currentTask.state,
-                  )
-                  ? `Message ${title}`
-                  : `Tell ${title} what to do`
-                : `Tell ${title} what to build`
+              suggestion
+                ? suggestion
+                : target.kind === 'agent'
+                  ? currentTask &&
+                    ['waiting', 'working', 'needs_you'].includes(
+                      currentTask.state,
+                    )
+                    ? `Message ${title}`
+                    : `Tell ${title} what to do`
+                  : `Tell ${title} what to build`
             }
             aria-label={`Message ${title}`}
             onChange={(event) => {
               setValue(event.target.value);
+              setRecall(NO_RECALL);
               if (feedback) setFeedback(undefined);
             }}
             onKeyDown={onKey}
@@ -1606,6 +1684,11 @@ export function LivePane({
                   : 'Planner'}
               </span>
             )}
+            {suggestion && !value && !feedback ? (
+              <span className="composer-hint">
+                <kbd>Tab</kbd> to use the suggestion
+              </span>
+            ) : null}
             {feedback ? (
               <p className="composer-feedback" role="status">
                 {feedback}

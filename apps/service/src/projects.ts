@@ -44,6 +44,10 @@ import {
   type MessageContext,
   type MessageIntent,
   type MessagesQuery,
+  type Message,
+  type PromptsPage,
+  type PromptsQuery,
+  PROMPT_EXCERPT_MAX,
   type MethodOverrideCommand,
   type MethodResetCommand,
   type Plan,
@@ -907,6 +911,48 @@ export class ProjectService {
     const projection = this.requireProjection(projectId);
     const thread = this.resolveThread(projection, threadRef);
     return this.store.listMessages(thread.id, query);
+  }
+
+  // Everything you asked in this project, newest first, each with the
+  // first answer it got.
+  listPrompts(projectId: ProjectId, query: PromptsQuery): PromptsPage {
+    const projection = this.requireProjection(projectId);
+    const page = this.store.listUserMessages(projection.projectId, {
+      limit: query.limit,
+      ...(query.before !== undefined ? { before: query.before } : {}),
+      ...(query.q ? { search: query.q } : {}),
+    });
+    const nameOf = (reply: Message): string => {
+      if (reply.author.role === 'coordinator') return 'Planner';
+      if (reply.author.role === 'system') return 'Harness';
+      const agentId = reply.author.agentId;
+      return (agentId && projection.agents[agentId]?.name) || 'Agent';
+    };
+    return {
+      prompts: page.messages.map((message) => {
+        const reply = this.store.firstReplyAfter(
+          message.threadId,
+          message.sequence,
+        );
+        if (!reply) return { message };
+        const text = reply.body.trim().replace(/\s+/g, ' ');
+        return {
+          message,
+          reply: {
+            authorName: nameOf(reply).slice(0, 120),
+            role: reply.author.role,
+            excerpt:
+              text.length > PROMPT_EXCERPT_MAX
+                ? `${text.slice(0, PROMPT_EXCERPT_MAX - 1)}…`
+                : text || '…',
+            sequence: reply.sequence,
+          },
+        };
+      }),
+      ...(page.olderCursor !== undefined
+        ? { olderCursor: page.olderCursor }
+        : {}),
+    };
   }
 
   listEvents(projectId: ProjectId, after: number) {

@@ -165,6 +165,20 @@ const migrations: readonly Migration[] = [
       END;
     `,
   },
+  {
+    // The Prompts list: your own messages across a project's rooms, newest
+    // first, without reading every reply and agent message on the way.
+    version: 5,
+    name: 'messages-by-author',
+    sql: `
+      CREATE INDEX messages_project_role_sequence_idx
+        ON messages (
+          project_id,
+          json_extract(message_json, '$.author.role'),
+          sequence
+        );
+    `,
+  },
 ];
 
 export function runMigrations(database: Database.Database): number {

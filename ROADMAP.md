@@ -121,6 +121,17 @@ through Harness's own agent loop, not Codex. Both change.
 The screens that make the four things obvious. Plain words, one place for
 each thing, nothing on screen that does not help you decide or act.
 
+- [x] **Prompt history.** ↑ and ↓ in a message box walk back through what
+      you sent in that room. **Prompts** (sidebar) lists everything you asked
+      in the project, newest first and searchable, each with the first
+      answer and what it led to (the plan it drafted, or the task's state,
+      files changed, checks and tokens). **Reuse** puts it back in that
+      room's box.
+- [x] **Suggested next message.** An empty message box shows the likely
+      next message (answer the Planner's question with "yes" or "skip", turn
+      a finished Overview into a work request, fix a failed task or a
+      failing check); Tab takes it. Read from the project's state, so it
+      runs no model and costs nothing.
 - [ ] **Usage.** One view: tokens and cost over time, per agent and per
       task, with the limit marked. Today it is a chip on each pane, and
       tasks done by Claude Code or Codex record no usage at all; read it

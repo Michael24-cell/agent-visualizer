@@ -206,6 +206,53 @@ export class SqliteProjectStore {
     };
   }
 
+  // Your own messages in a project, newest first; `search` matches the text
+  // anywhere, ignoring case. Uses the author index, so a long project with
+  // thousands of agent messages costs the same as a short one.
+  listUserMessages(
+    projectId: string,
+    window: { before?: number; limit: number; search?: string },
+  ): { messages: Message[]; olderCursor?: number } {
+    const before = window.before ?? Number.MAX_SAFE_INTEGER;
+    const search = window.search
+      ? `%${window.search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
+      : undefined;
+    const rows = this.database
+      .prepare(
+        `SELECT message_json FROM messages
+         WHERE project_id = ?
+           AND json_extract(message_json, '$.author.role') = 'user'
+           AND sequence < ?
+           ${search ? "AND json_extract(message_json, '$.body') LIKE ? ESCAPE '\\'" : ''}
+         ORDER BY sequence DESC LIMIT ?`,
+      )
+      .all(
+        ...[projectId, before, ...(search ? [search] : []), window.limit + 1],
+      ) as MessageRow[];
+    const more = rows.length > window.limit;
+    const messages = rows
+      .slice(0, window.limit)
+      .map((row) => MessageSchema.parse(JSON.parse(row.message_json)));
+    const oldest = messages.at(-1)?.sequence;
+    return {
+      messages,
+      ...(more && oldest !== undefined ? { olderCursor: oldest } : {}),
+    };
+  }
+
+  // The first message after `sequence` in a room that you did not write.
+  firstReplyAfter(threadId: string, sequence: number): Message | undefined {
+    const row = this.database
+      .prepare(
+        `SELECT message_json FROM messages
+         WHERE thread_id = ? AND sequence > ?
+           AND json_extract(message_json, '$.author.role') != 'user'
+         ORDER BY sequence ASC LIMIT 1`,
+      )
+      .get(threadId, sequence) as MessageRow | undefined;
+    return row ? MessageSchema.parse(JSON.parse(row.message_json)) : undefined;
+  }
+
   getReceipt(commandId: string): StoredReceipt | undefined {
     const row = this.database
       .prepare(

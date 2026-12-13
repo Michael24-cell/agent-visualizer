@@ -4,6 +4,8 @@ import {
   HeadroomSchema,
   type Headroom,
   MessagesPageSchema,
+  PromptsPageSchema,
+  type PromptsPage,
   MethodDefinitionSchema,
   ProjectEventsPageSchema,
   ProjectListResponseSchema,
@@ -205,6 +207,25 @@ export async function readMessages(
         `/api/projects/${projectId}/threads/${threadRef}/messages${suffix}`,
       )
     ).json(),
+  );
+}
+
+// Everything you asked in a project, newest first, with the first answer.
+export async function readPrompts(
+  projectId: string,
+  query: {
+    q?: string | undefined;
+    before?: number | undefined;
+    limit?: number | undefined;
+  } = {},
+): Promise<PromptsPage> {
+  const search = new URLSearchParams();
+  if (query.q) search.set('q', query.q);
+  if (query.before !== undefined) search.set('before', String(query.before));
+  if (query.limit !== undefined) search.set('limit', String(query.limit));
+  const suffix = search.size ? `?${search.toString()}` : '';
+  return PromptsPageSchema.parse(
+    await (await request(`/api/projects/${projectId}/prompts${suffix}`)).json(),
   );
 }
 

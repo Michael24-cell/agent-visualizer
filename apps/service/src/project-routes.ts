@@ -21,6 +21,8 @@ import {
   CreateProjectCommandSchema,
   MessagesPageSchema,
   MessagesQuerySchema,
+  PromptsPageSchema,
+  PromptsQuerySchema,
   PostMessageCommandSchema,
   ProjectEventsPageSchema,
   ProjectFileSchema,
@@ -181,6 +183,19 @@ export function registerProjectRoutes(
       return MessagesPageSchema.parse(result.value);
     },
   );
+
+  service.get('/api/projects/:projectId/prompts', async (request, reply) => {
+    const params = ProjectParams.safeParse(request.params);
+    const query = PromptsQuerySchema.safeParse(request.query);
+    if (!params.success || !query.success) {
+      return reply.code(400).send(invalid('prompt query'));
+    }
+    const result = handle(() =>
+      projects.listPrompts(params.data.projectId, query.data),
+    );
+    if (!result.ok) return reply.code(result.status).send(result.body);
+    return PromptsPageSchema.parse(result.value);
+  });
 
   service.post(
     '/api/projects/:projectId/threads/:threadId/messages',

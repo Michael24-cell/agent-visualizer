@@ -49,6 +49,7 @@ import {
 import { MapView } from './map-view';
 import { ReviewView } from './review-view';
 import { ProjectDetail, type DetailItem } from './project-panel';
+import { PromptsView } from './prompts-view';
 
 // The project screen, conversation first: the conversation fills the
 // middle, as in Claude Code. Review, Plan, Map and the rest open one at a
@@ -60,7 +61,7 @@ const MAX_PANES = 2;
 // Panels that need more room than a column: Review's diffs, the Map.
 const WIDE_PANELS: readonly Panel[] = ['review', 'map'];
 
-type Panel = DetailItem | 'review' | 'map';
+type Panel = DetailItem | 'review' | 'map' | 'prompts';
 
 function targetName(target: LiveTarget): string {
   return target.kind === 'agent' ? target.agent.name : 'Planner';
@@ -111,6 +112,8 @@ export function Workspace({
   const [contexts, setContexts] = useState<
     Record<string, readonly MessageContext[]>
   >({});
+  // Text put back into a room's message box from the Prompts list.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const openArtifact = (path: string) => {
     setArtifact(path);
     setDetail('artifacts');
@@ -258,6 +261,11 @@ export function Workspace({
     { id: 'plan', label: 'Plan', note: planNote(project) },
     { id: 'map', label: 'Map', note: 'who does what, and what waits' },
     { id: 'artifacts', label: 'Files', note: artifactsNote(project) },
+    {
+      id: 'prompts',
+      label: 'Prompts',
+      note: 'what you asked, and what came of it',
+    },
   ];
   // Everything else, a click further away.
   const more: Array<{ id: Panel; label: string; note: string }> = [
@@ -579,6 +587,14 @@ export function Workspace({
                 setSideOpen(true);
                 setPicking(true);
               }}
+              draft={drafts[liveTargetId(target)]}
+              onDraftTaken={() =>
+                setDrafts((current) => {
+                  const next = { ...current };
+                  delete next[liveTargetId(target)];
+                  return next;
+                })
+              }
               context={contexts[liveTargetId(target)] ?? []}
               onContext={(next) =>
                 setContexts((current) => ({
@@ -643,7 +659,33 @@ export function Workspace({
           </div>
         </aside>
       ) : null}
-      {detail && detail !== 'review' && detail !== 'map' ? (
+      {detail === 'prompts' ? (
+        <aside className="detail detail-prompts" aria-label="Prompts">
+          <header className="detail-header">
+            <strong>Prompts</strong>
+            <button
+              type="button"
+              className="pane-close"
+              aria-label="Close Prompts"
+              onClick={() => openPanel(undefined)}
+            >
+              ×
+            </button>
+          </header>
+          <PromptsView
+            project={project}
+            onOpenRoom={(roomId) => show(roomId)}
+            onReuse={(roomId, text) => {
+              setDrafts((current) => ({ ...current, [roomId]: text }));
+              show(roomId);
+            }}
+          />
+        </aside>
+      ) : null}
+      {detail &&
+      detail !== 'review' &&
+      detail !== 'map' &&
+      detail !== 'prompts' ? (
         <ProjectDetail
           item={detail}
           artifact={artifact}
