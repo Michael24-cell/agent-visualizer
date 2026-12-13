@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
   AGENT_MODELS,
+  BRIEF_FILE_DEFAULT,
   BRIEF_REQUIRED_FIELDS,
+  BriefFilePathSchema,
+  type BriefFileStatus,
   BriefFieldIdSchema,
   PLAN_SECTIONS,
   PlanSectionIdSchema,
@@ -24,6 +27,8 @@ import {
   readProject,
   resetMethod,
   updateBriefField,
+  readBriefFile,
+  writeBriefFile,
 } from './api';
 import { ArtifactsView } from './artifacts';
 import {
@@ -233,11 +238,185 @@ function BriefView({ project, busy, onProject, onError }: DetailProps) {
           </ul>
         </section>
       ) : null}
+      <SaveOverview project={project} onProject={onProject} onError={onError} />
       <p className="detail-foot">
         Overview v{brief.version} ·{' '}
         <code>{project.brief.digest.slice(0, 19)}…</code>
       </p>
     </div>
+  );
+}
+
+// Saving the Overview as a Markdown file in the folder: you see the exact
+// text and where it goes, whether a file is already there, and nothing is
+// written until you press the button. Replacing a file takes a second,
+// explicit choice.
+function SaveOverview({
+  project,
+  onProject,
+  onError,
+}: Pick<DetailProps, 'project' | 'onProject' | 'onError'>) {
+  const projectId = project.projection.projectId;
+  const saved = project.projection.brief.file;
+  const [open, setOpen] = useState(false);
+  const [path, setPath] = useState(saved?.path ?? BRIEF_FILE_DEFAULT);
+  const [status, setStatus] = useState<BriefFileStatus>();
+  const [problem, setProblem] = useState<string>();
+  const [replace, setReplace] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const digest = project.brief.digest;
+  const valid = BriefFilePathSchema.safeParse(path);
+
+  useEffect(() => {
+    if (!open || !valid.success) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      readBriefFile(projectId, valid.data)
+        .then((next) => {
+          if (!active) return;
+          setStatus(next);
+          setProblem(undefined);
+          setReplace(false);
+        })
+        .catch((error: unknown) => {
+          if (!active) return;
+          setStatus(undefined);
+          setProblem(
+            error instanceof Error
+              ? error.message
+              : 'That path cannot be used.',
+          );
+        });
+    }, 200);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+    // The Overview's digest changing means the file may now match or not.
+  }, [open, projectId, valid.success, valid.data, digest]);
+
+  if (!project.projection.project.repository) {
+    return (
+      <section className="brief-save">
+        <h3>Save as a file</h3>
+        <p className="muted">
+          Attach a folder to save the Overview into it as Markdown.
+        </p>
+      </section>
+    );
+  }
+  const upToDate = saved?.digest === digest;
+  const save = async () => {
+    if (!status || !valid.success) return;
+    setSaving(true);
+    try {
+      const result = await writeBriefFile(projectId, {
+        expectedSequence: project.projection.brief.lastSequence,
+        path: valid.data,
+        digest,
+        ...(status.exists && replace && status.digest
+          ? { replaceDigest: status.digest }
+          : {}),
+      });
+      onProject(result.project);
+      setOpen(false);
+    } catch (error) {
+      onError(error instanceof Error ? error.message : 'It was not saved.');
+      // Whatever changed, show the folder as it is now.
+      setStatus(
+        await readBriefFile(projectId, valid.data).catch(() => undefined),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <section className="brief-save">
+      <h3>Save as a file</h3>
+      {saved ? (
+        <p className="muted">
+          Saved to <code>{saved.path}</code>
+          {upToDate ? ', up to date.' : '. The Overview has changed since.'}
+        </p>
+      ) : null}
+      {!open ? (
+        <button
+          type="button"
+          className="secondary-action small"
+          onClick={() => setOpen(true)}
+        >
+          {saved ? 'Save again…' : 'Preview and save…'}
+        </button>
+      ) : (
+        <div className="brief-save-form">
+          <label>
+            <span>File in {project.projection.project.repository.name}</span>
+            <input
+              value={path}
+              spellCheck={false}
+              onChange={(event) => setPath(event.target.value)}
+              aria-invalid={!valid.success}
+            />
+          </label>
+          {!valid.success ? (
+            <p className="brief-save-note is-problem">
+              {valid.error.issues[0]?.message ??
+                'Use a relative path ending in .md.'}
+            </p>
+          ) : problem ? (
+            <p className="brief-save-note is-problem">{problem}</p>
+          ) : status === undefined ? (
+            <p className="brief-save-note">Checking the folder…</p>
+          ) : status.same ? (
+            <p className="brief-save-note">
+              {status.path} already holds exactly this Overview.
+            </p>
+          ) : status.exists ? (
+            <label className="brief-save-note is-warning">
+              <input
+                type="checkbox"
+                checked={replace}
+                onChange={(event) => setReplace(event.target.checked)}
+              />{' '}
+              {status.path} already exists. Replace it with the text below.
+            </label>
+          ) : (
+            <p className="brief-save-note">A new file: {status.path}</p>
+          )}
+          <pre
+            className="brief-save-preview"
+            aria-label="Exactly what is written"
+          >
+            {project.brief.markdown}
+          </pre>
+          <div className="brief-save-actions">
+            <button
+              type="button"
+              className="primary-action small"
+              disabled={
+                saving ||
+                !status ||
+                status.same ||
+                Boolean(problem) ||
+                (status.exists && !replace)
+              }
+              onClick={() => void save()}
+            >
+              {status?.exists
+                ? `Replace ${status.path}`
+                : `Write ${valid.success ? valid.data : 'file'}`}
+            </button>
+            <button
+              type="button"
+              className="secondary-action small"
+              onClick={() => setOpen(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 

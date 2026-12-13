@@ -144,6 +144,13 @@ each thing, nothing on screen that does not help you decide or act.
       planning settles every Overview question first. Fixed on the way: an
       Overview answer with a work word in it ("I can add and list them")
       started a plan instead of being recorded.
+- [x] **Save the Overview as a file.** The Overview panel previews the
+      exact Markdown and the path (`OVERVIEW.md` by default), says whether
+      that creates a file or replaces one, and writes nothing until you
+      press the button. Replacing an existing file takes a separate tick,
+      and is refused if the file or the Overview changed since you looked.
+      The write stays inside the folder (no `..`, no `.git`, no symlinked
+      escape) and is recorded in History.
 - [ ] **Usage.** One view: tokens and cost over time, per agent and per
       task, with the limit marked. Today it is a chip on each pane, and
       tasks done by Claude Code or Codex record no usage at all; read it

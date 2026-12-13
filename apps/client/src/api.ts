@@ -5,6 +5,8 @@ import {
   type Headroom,
   MessagesPageSchema,
   PromptsPageSchema,
+  BriefFileStatusSchema,
+  type BriefFileStatus,
   type PromptsPage,
   MethodDefinitionSchema,
   ProjectEventsPageSchema,
@@ -573,6 +575,49 @@ export async function updateBriefField(
           expectedSequence,
           action,
           ...(value ? { value } : {}),
+        }),
+      })
+    ).json(),
+  );
+}
+
+// What is at the Overview's path in the folder now.
+export async function readBriefFile(
+  projectId: string,
+  path: string,
+): Promise<BriefFileStatus> {
+  return BriefFileStatusSchema.parse(
+    await (
+      await request(
+        `/api/projects/${projectId}/brief/file?path=${encodeURIComponent(path)}`,
+      )
+    ).json(),
+  );
+}
+
+// Saves the Overview you were shown; replaceDigest agrees to replace the
+// file you saw there.
+export async function writeBriefFile(
+  projectId: string,
+  input: {
+    expectedSequence: number;
+    path: string;
+    digest: string;
+    replaceDigest?: string | undefined;
+  },
+): Promise<CommandResponse> {
+  return CommandResponseSchema.parse(
+    await (
+      await request(`/api/projects/${projectId}/brief/file`, {
+        method: 'POST',
+        body: JSON.stringify({
+          commandId: crypto.randomUUID(),
+          expectedSequence: input.expectedSequence,
+          path: input.path,
+          digest: input.digest,
+          ...(input.replaceDigest
+            ? { replaceDigest: input.replaceDigest }
+            : {}),
         }),
       })
     ).json(),

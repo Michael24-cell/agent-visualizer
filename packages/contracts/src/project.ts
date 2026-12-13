@@ -164,10 +164,35 @@ export const BriefRequestSchema = z.strictObject({
   recordedAtSequence: SequenceSchema,
 });
 
+// Where the Overview is saved in the project's folder: a Markdown file,
+// relative to the folder, never inside .git and never climbing out of it.
+export const BRIEF_FILE_DEFAULT = 'OVERVIEW.md';
+export const BriefFilePathSchema = z
+  .string()
+  .trim()
+  .min(4)
+  .max(200)
+  .regex(/^(?:[\w.-]+\/)*[\w.-]+\.md$/i, 'Use a relative path ending in .md.')
+  .refine(
+    (path) =>
+      !path.split('/').some((part) => part === '..' || part === '.') &&
+      !/^\.git(\/|$)/i.test(path),
+    'Keep the file inside the folder and outside .git.',
+  );
+
 export const BriefSchema = z.strictObject({
   version: z.number().int().nonnegative(),
   fields: z.record(BriefFieldIdSchema, BriefFieldSchema),
   requests: z.array(BriefRequestSchema),
+  // The last time you saved the Overview into the folder: where, and the
+  // digest of exactly what was written.
+  file: z
+    .strictObject({
+      path: BriefFilePathSchema,
+      digest: z.string().min(1),
+      writtenAtSequence: SequenceSchema,
+    })
+    .optional(),
   lastSequence: SequenceSchema,
 });
 

@@ -605,6 +605,16 @@ export function applyProjectEvent(
       break;
     }
 
+    case 'brief.file_written': {
+      next.brief.file = {
+        path: event.payload.path,
+        digest: event.payload.digest,
+        writtenAtSequence: sequence,
+      };
+      next.brief.lastSequence = sequence;
+      break;
+    }
+
     case 'brief.request_recorded': {
       const request = event.payload.request;
       assertSequenceField(

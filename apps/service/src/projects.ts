@@ -44,6 +44,8 @@ import {
   type MessageContext,
   type MessageIntent,
   type MessagesQuery,
+  type BriefFileStatus,
+  type WriteBriefFileCommand,
   type PlanningDepth,
   type Message,
   type PromptsPage,
@@ -139,6 +141,11 @@ import { extname, resolve } from 'node:path';
 import { insideFolder } from '@harness/runtime-openai';
 import type { z } from 'zod';
 import { renderBrief } from './brief.js';
+import {
+  BriefFileError,
+  readBriefFile,
+  writeBriefFile as writeBriefFileAt,
+} from './brief-file.js';
 import { catchUp } from './catch-up.js';
 import { tasksToCompact } from './compaction.js';
 import type { Snapshots } from './snapshots.js';
@@ -183,6 +190,7 @@ export function commandErrorStatus(code: CommandErrorCode): number {
     case 'invalid_transition':
     case 'thread_closed':
     case 'folder_required':
+    case 'file_changed':
       return 409;
     default:
       return 400;
@@ -3497,6 +3505,113 @@ export class ProjectService {
       );
       return batch.commit();
     });
+  }
+
+  private briefFolder(projection: ProjectProjection): string {
+    const folder = projection.project.repository?.path;
+    if (!folder) {
+      throw new ProjectCommandError(
+        'folder_required',
+        'Attach a folder to this project before saving the Overview into it.',
+      );
+    }
+    return folder;
+  }
+
+  // What is at the Overview's path now: nothing, the same Overview, or a
+  // different file you would be replacing.
+  briefFileStatus(projectId: ProjectId, path: string): BriefFileStatus {
+    const projection = this.requireProjection(projectId);
+    const folder = this.briefFolder(projection);
+    const current = this.readFileAt(folder, path);
+    const { digest } = renderBrief(projection.project, projection.brief);
+    return {
+      path,
+      exists: current.exists,
+      ...(current.digest ? { digest: current.digest } : {}),
+      same: current.digest === digest,
+    };
+  }
+
+  // Saves exactly the Overview you were shown. Refused when the Overview
+  // changed since, when a file appeared or changed at the path since you
+  // looked, or when you did not agree to replace the file that is there.
+  writeBriefFile(
+    projectId: ProjectId,
+    command: WriteBriefFileCommand,
+  ): CommandResponse {
+    return this.run(command.commandId, projectId, () => {
+      const projection = this.requireProjection(projectId);
+      this.assertSequence(
+        'Overview',
+        projection.brief.lastSequence,
+        command.expectedSequence,
+      );
+      const folder = this.briefFolder(projection);
+      const { markdown, digest } = renderBrief(
+        projection.project,
+        projection.brief,
+      );
+      if (command.digest !== digest) {
+        throw new ProjectCommandError(
+          'file_changed',
+          'The Overview changed since you looked. Check it again, then save.',
+        );
+      }
+      const current = this.readFileAt(folder, command.path);
+      if (current.exists && current.digest !== command.replaceDigest) {
+        throw new ProjectCommandError(
+          'file_changed',
+          command.replaceDigest
+            ? `${command.path} changed since you looked. Check it again before replacing it.`
+            : `${command.path} already exists. Choose to replace it, or pick another name.`,
+        );
+      }
+      if (!current.exists && command.replaceDigest) {
+        throw new ProjectCommandError(
+          'file_changed',
+          `${command.path} is no longer there. Check again, then save.`,
+        );
+      }
+      const batch = new ProjectBatch(
+        this.store,
+        projectId,
+        command.commandId,
+        this.now(),
+        projection,
+      );
+      batch.emit(
+        'brief.file_written',
+        { path: command.path, digest, replaced: current.exists },
+        { source: 'user' },
+      );
+      // Written only once the event is ready to commit; the receipt makes a
+      // retried command return without writing twice.
+      try {
+        writeBriefFileAt(folder, command.path, markdown);
+      } catch (error) {
+        throw new ProjectCommandError(
+          'folder_not_allowed',
+          error instanceof BriefFileError
+            ? error.message
+            : `${command.path} could not be written.`,
+        );
+      }
+      return batch.commit();
+    });
+  }
+
+  private readFileAt(folder: string, path: string) {
+    try {
+      return readBriefFile(folder, path);
+    } catch (error) {
+      throw new ProjectCommandError(
+        'folder_not_allowed',
+        error instanceof BriefFileError
+          ? error.message
+          : `${path} could not be read.`,
+      );
+    }
   }
 
   updateBriefField(

@@ -7869,6 +7869,74 @@ button.change-title:hover {
   display: grid;
   overflow: auto;
 }
+/* Saving the Overview into the folder. */
+.brief-save {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+}
+.brief-save h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.brief-save .muted {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.brief-save-form label > span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.brief-save-form input:not([type='checkbox']) {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font:
+    13px/1 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+.brief-save-form input[aria-invalid='true'] {
+  border-color: var(--coral);
+}
+.brief-save-note {
+  display: block;
+  margin: 6px 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.brief-save-note.is-problem {
+  color: var(--coral);
+}
+.brief-save-note.is-warning {
+  color: var(--warning);
+}
+.brief-save-preview {
+  max-height: 240px;
+  margin: 8px 0;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background: var(--canvas-soft);
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.brief-save-actions {
+  display: flex;
+  gap: 8px;
+}
+
 /* How much the Planner asks first, while setting up. */
 .setup-depth {
   display: flex;

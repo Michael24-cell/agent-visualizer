@@ -17,6 +17,8 @@ import {
   AgentModelSchema,
   AgentEngineSchema,
   BriefFieldIdSchema,
+  BriefFilePathSchema,
+  BRIEF_FILE_DEFAULT,
   CheckSchema,
   MESSAGE_CONTEXT_MAX,
   MessageBodySchema,
@@ -266,6 +268,31 @@ export const BriefFieldCommandSchema = z.strictObject({
   value: z.string().trim().min(1).max(2_000).optional(),
 });
 
+// What is at the Overview's path in the folder now, so you see whether
+// saving creates the file or replaces one.
+export const BriefFileQuerySchema = z.strictObject({
+  path: BriefFilePathSchema.default(BRIEF_FILE_DEFAULT),
+});
+
+export const BriefFileStatusSchema = z.strictObject({
+  path: BriefFilePathSchema,
+  exists: z.boolean(),
+  // Digest of the file there now; pass it back to replace that file.
+  digest: z.string().min(1).optional(),
+  // The file already holds exactly this Overview.
+  same: z.boolean(),
+});
+
+// Saves the Overview you were shown. `digest` is the Overview you approved;
+// `replaceDigest` is the existing file you agreed to replace. Either one
+// having changed since refuses the write.
+export const WriteBriefFileCommandSchema = z.strictObject({
+  ...CommandBaseShape,
+  path: BriefFilePathSchema,
+  digest: z.string().min(1),
+  replaceDigest: z.string().min(1).optional(),
+});
+
 export const CommandErrorCodeSchema = z.enum([
   'invalid_command',
   'not_found',
@@ -285,6 +312,7 @@ export const CommandErrorCodeSchema = z.enum([
   'folder_not_allowed',
   'folder_exists',
   'folder_required',
+  'file_changed',
 ]);
 
 export const CommandErrorSchema = z.strictObject({
@@ -499,6 +527,8 @@ export type ProposalDecisionCommand = z.infer<
 export type ApplyMethodCommand = z.infer<typeof ApplyMethodCommandSchema>;
 export type MethodOverrideCommand = z.infer<typeof MethodOverrideCommandSchema>;
 export type BriefFieldCommand = z.infer<typeof BriefFieldCommandSchema>;
+export type BriefFileStatus = z.infer<typeof BriefFileStatusSchema>;
+export type WriteBriefFileCommand = z.infer<typeof WriteBriefFileCommandSchema>;
 export type CommandErrorCode = z.infer<typeof CommandErrorCodeSchema>;
 export type CommandReceipt = z.infer<typeof CommandReceiptSchema>;
 export type CommandResponse = z.infer<typeof CommandResponseSchema>;

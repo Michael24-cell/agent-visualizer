@@ -285,6 +285,14 @@ export function buildChanges(events: readonly ProjectEvent[]): ChangeEntry[] {
           detail: event.payload.repository.path,
         });
         break;
+      case 'brief.file_written':
+        entries.push({
+          ...base,
+          kind: 'setting',
+          title: `${event.payload.replaced ? 'Replaced' : 'Saved'} ${event.payload.path} from the Overview`,
+          detail: event.payload.digest,
+        });
+        break;
       default:
         break;
     }

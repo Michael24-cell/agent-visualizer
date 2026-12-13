@@ -50,6 +50,7 @@ import {
   ThreadSchema,
   TrustPolicySchema,
   PlanningDepthSchema,
+  BriefFilePathSchema,
   CommandRuleSchema,
 } from './project.js';
 
@@ -101,6 +102,15 @@ export const ProjectEventSchema = z.discriminatedUnion('type', [
   projectEvent(
     'project.trust_changed',
     z.strictObject({ trust: TrustPolicySchema }),
+  ),
+  projectEvent(
+    'brief.file_written',
+    z.strictObject({
+      path: BriefFilePathSchema,
+      digest: z.string().min(1),
+      // True when a file was already there and you chose to replace it.
+      replaced: z.boolean(),
+    }),
   ),
   projectEvent(
     'project.planning_depth_changed',
