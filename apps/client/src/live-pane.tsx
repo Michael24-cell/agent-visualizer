@@ -1055,10 +1055,30 @@ export function LivePane({
   const run = async (
     command: () => Promise<{ project: ProjectResponse }>,
     done: string,
+    // Asked once when the thread moved first: a command to send again
+    // against the refreshed project, or nothing to leave it to the user.
+    retry?: (
+      fresh: ProjectResponse,
+    ) => Promise<(() => Promise<{ project: ProjectResponse }>) | undefined>,
   ) => {
     setBusy(true);
     try {
-      const result = await command();
+      let result: { project: ProjectResponse };
+      try {
+        result = await command();
+      } catch (error) {
+        if (
+          !retry ||
+          !(error instanceof ApiError) ||
+          error.code !== 'stale_sequence'
+        )
+          throw error;
+        const fresh = await readProject(projectId);
+        onProject(fresh);
+        const again = await retry(fresh);
+        if (!again) throw error;
+        result = await again();
+      }
       onProject(result.project);
       await appendNewer();
       setFeedback(done);
@@ -1120,15 +1140,39 @@ export function LivePane({
       return;
     }
     const attached = context;
+    const send = (expectedSequence: number) => () =>
+      postMessage(projectId, threadRef, {
+        expectedSequence,
+        body: parsed.body,
+        intent,
+        ...(attached.length ? { context: attached } : {}),
+      });
+    const sentAt = target.thread.lastSequence;
     void run(
-      () =>
-        postMessage(projectId, threadRef, {
-          expectedSequence: target.thread.lastSequence,
-          body: parsed.body,
-          intent,
-          ...(attached.length ? { context: attached } : {}),
-        }),
+      send(sentAt),
       intent === 'start_work' ? 'Work started.' : 'Sent.',
+      // A reply landing first is no reason to make you send again; a new
+      // message from you (another window) is, since this one may repeat it.
+      async (fresh) => {
+        const thread = fresh.projection.threads[target.thread.id];
+        if (!thread || thread.state !== 'open') return undefined;
+        const newer = await readMessages(projectId, threadRef, {
+          after: sentAt,
+          limit: 100,
+        });
+        if (newer.messages.some((message) => message.author.role === 'user'))
+          return undefined;
+        // Work that started meanwhile turns this into a different request.
+        if (intent === 'start_work' && target.kind === 'agent') {
+          const agent = fresh.projection.agents[target.agent.id];
+          const task = agent?.currentTaskId
+            ? fresh.projection.tasks[agent.currentTaskId]
+            : undefined;
+          if (task && ['waiting', 'working', 'needs_you'].includes(task.state))
+            return undefined;
+        }
+        return send(thread.lastSequence);
+      },
     ).then(() => onContext?.([]));
   };
 
