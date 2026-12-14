@@ -74,6 +74,5 @@ export function getFoundationRecord(
 }
 
 export { getMigrationCount, runMigrations } from './migrations.js';
-export * from './event-store.js';
 export * from './project-store.js';
 export { SNAPSHOT_EVERY, SqliteStreamStore } from './stream-store.js';

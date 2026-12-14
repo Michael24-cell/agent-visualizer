@@ -6,7 +6,7 @@ import type {
   ProposalState,
   ThreadState,
 } from '@harness/contracts';
-import { TransitionError } from './transitions.js';
+import { TransitionError } from './errors.js';
 
 export type ProjectTransitionEntity =
   'agent_task' | 'ask' | 'check' | 'proposal' | 'thread' | 'brief_field';

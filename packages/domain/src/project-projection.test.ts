@@ -15,8 +15,7 @@ import {
   resolveMethod,
 } from './project-projection.js';
 import { summarizeProject } from './project-summary.js';
-import { ProjectionError } from './projections.js';
-import { TransitionError } from './transitions.js';
+import { ProjectionError, TransitionError } from './errors.js';
 
 // ---------------------------------------------------------------------------
 // Fixture helpers. Sequences and timestamps are deterministic so replay can

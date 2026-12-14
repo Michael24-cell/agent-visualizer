@@ -17,7 +17,7 @@ import {
   type Proposal,
 } from '@harness/contracts';
 import { isDeepStrictEqual } from 'node:util';
-import { ProjectionError } from './projections.js';
+import { ProjectionError } from './errors.js';
 import {
   assertAgentTaskTransition,
   assertAskTransition,
