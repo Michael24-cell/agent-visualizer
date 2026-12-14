@@ -185,7 +185,9 @@ This repository is one app in several packages:
 | `packages/persistence` | SQLite: the event log and saved projects                                      |
 | `packages/runtime-*`   | One adapter per place agents run: Claude, Codex, OpenAI-compatible, simulated |
 
-Every change is an event in an append-only log. The project you see is
+How the pieces fit, with a diagram, is in
+[docs/architecture.md](docs/architecture.md). Every change is an event in an
+append-only log. The project you see is
 rebuilt from those events, so History, Review and Undo all read the same
 record. Agent prose is never trusted as status: tasks finish on recorded
 checks and file changes.

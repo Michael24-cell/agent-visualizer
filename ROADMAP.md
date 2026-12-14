@@ -117,8 +117,9 @@ through Harness's own agent loop, not Codex. Both change.
 - [ ] **Measure agents, not only the planner.** Today's eval is 12 planner
       cases. Add a few end-to-end tasks scored on outcome, checks honest,
       tokens used, and stayed in folder.
-- [ ] **Write the architecture down**: one page with a diagram covering events,
-      adapters, MCP, approvals, evidence, cost and the trust boundary.
+- [x] **Write the architecture down**: [docs/architecture.md](docs/architecture.md),
+      one page with a diagram covering events, adapters, MCP, approvals,
+      evidence, cost and the trust boundary.
 
 ## 3. What you see and touch
 
@@ -208,8 +209,9 @@ The repository is already public, so these apply now.
       tests: 2,700 lines. The project reducer keeps its two error classes in
       `packages/domain/src/errors.ts`. The database migrations stay, so old
       data folders still open.
-- [ ] **Docs**: keep setup, MCP and architecture; archive the build briefs and
-      handoffs (most of about 7,500 lines).
+- [x] **Docs**: setup is in the README; `docs/` holds MCP and architecture.
+      The build briefs, specs, audits and handoffs (7,400 lines) moved to
+      `docs/archive/`.
 - [ ] **GitHub settings**: description, topics, secret scanning, push
       protection and Dependabot. All are empty or off.
 - [ ] **SECURITY.md and CONTRIBUTING.md**, short.

@@ -7,7 +7,7 @@
 **Date:** September 18, 2026  
 **Audience:** Coding models, software engineers, product designer, and product owner  
 **Delivery mode:** Private, single-user, local-first prototype  
-**Authoritative product source:** `visual-multi-agent-harness-product-spec.md`, version 0.3  
+**Authoritative product source:** `visual-multi-agent-harness-product-spec.md`, version 0.3
 
 ---
 
@@ -63,20 +63,20 @@ The architecture should not assume that there will only ever be one user, reposi
 
 ### 2.2 MVP operating envelope
 
-| Dimension | MVP boundary |
-| --- | --- |
-| Users | One local user |
-| Projects | One open project at a time; multiple projects may be stored locally |
-| Repository location | Local filesystem |
-| Primary repository class | TypeScript/web application; generic Git operations where practical |
-| Concurrent writing agents | Zero to three |
-| Runtime integrations | One simulated adapter and one live adapter |
-| Models | Selected through the live adapter; no model hard-coded into the domain |
-| Persistence | Local only |
-| Execution isolation | Git worktrees or an equivalent local isolation mechanism |
-| Deployment | Never autonomous; not required for MVP completion |
-| Collaboration | None |
-| Distribution | Development/private prototype; packaging is optional until product behavior is validated |
+| Dimension                 | MVP boundary                                                                             |
+| ------------------------- | ---------------------------------------------------------------------------------------- |
+| Users                     | One local user                                                                           |
+| Projects                  | One open project at a time; multiple projects may be stored locally                      |
+| Repository location       | Local filesystem                                                                         |
+| Primary repository class  | TypeScript/web application; generic Git operations where practical                       |
+| Concurrent writing agents | Zero to three                                                                            |
+| Runtime integrations      | One simulated adapter and one live adapter                                               |
+| Models                    | Selected through the live adapter; no model hard-coded into the domain                   |
+| Persistence               | Local only                                                                               |
+| Execution isolation       | Git worktrees or an equivalent local isolation mechanism                                 |
+| Deployment                | Never autonomous; not required for MVP completion                                        |
+| Collaboration             | None                                                                                     |
+| Distribution              | Development/private prototype; packaging is optional until product behavior is validated |
 
 ---
 
@@ -440,7 +440,7 @@ type RuntimeCapabilities = {
   fileChangeVisibility: boolean;
   usageReporting: boolean;
   structuredFinalOutput: boolean;
-  sandboxConfiguration: "native" | "external" | "none";
+  sandboxConfiguration: 'native' | 'external' | 'none';
 };
 ```
 
@@ -453,7 +453,10 @@ Every completed task returns normalized evidence:
 ```ts
 type TaskResult = {
   summary: string;
-  changedFiles: Array<{ path: string; change: "added" | "modified" | "deleted" }>;
+  changedFiles: Array<{
+    path: string;
+    change: 'added' | 'modified' | 'deleted';
+  }>;
   artifacts: ArtifactRef[];
   validations: ValidationResultRef[];
   assumptions: string[];
@@ -737,7 +740,8 @@ type DomainEvent<TType extends string, TPayload> = {
   agentInstanceId?: string;
   correlationId?: string;
   causationId?: string;
-  source: "user" | "orchestrator" | "runtime" | "repository" | "validator" | "system";
+  source:
+    'user' | 'orchestrator' | 'runtime' | 'repository' | 'validator' | 'system';
   payload: TPayload;
   providerMetadata?: Record<string, unknown>;
 };
@@ -988,17 +992,17 @@ The first prototype may treat the product owner as the implicit owner and approv
 
 Keep these separate through storage, compilation, and display:
 
-| Class | Behavior |
-| --- | --- |
-| Prompt policy | Affects clarification, assumptions, planning, and approval behavior |
-| Hard rule | Creates a blocking constraint or explicit exception decision |
-| Soft principle | Guides judgment and may yield to current task needs |
-| Vibe | Applies to relevant creative or communication work only |
-| Skill reference | Activates a separately versioned procedure when relevant |
-| Tool/permission policy | Constrains available actions |
-| Output contract | Shapes normalized deliverables |
-| Validator | Defines objective completion evidence |
-| Example/anti-example | Clarifies ambiguous intent and loads only when relevant |
+| Class                  | Behavior                                                            |
+| ---------------------- | ------------------------------------------------------------------- |
+| Prompt policy          | Affects clarification, assumptions, planning, and approval behavior |
+| Hard rule              | Creates a blocking constraint or explicit exception decision        |
+| Soft principle         | Guides judgment and may yield to current task needs                 |
+| Vibe                   | Applies to relevant creative or communication work only             |
+| Skill reference        | Activates a separately versioned procedure when relevant            |
+| Tool/permission policy | Constrains available actions                                        |
+| Output contract        | Shapes normalized deliverables                                      |
+| Validator              | Defines objective completion evidence                               |
+| Example/anti-example   | Clarifies ambiguous intent and loads only when relevant             |
 
 ### 12.3 Enforcement strength
 
@@ -1247,16 +1251,16 @@ Before implementing the live adapter, build small disposable spikes against cand
 
 Score candidates:
 
-| Criterion | Suggested weight |
-| --- | ---: |
-| Structured event quality | 20% |
-| Approval and permission integration | 15% |
-| Steering and interruption | 15% |
-| Tool and file-change visibility | 15% |
-| Worktree and working-directory control | 10% |
-| Local authentication fit | 10% |
-| Integration stability and versioning | 10% |
-| Structured output and usage reporting | 5% |
+| Criterion                              | Suggested weight |
+| -------------------------------------- | ---------------: |
+| Structured event quality               |              20% |
+| Approval and permission integration    |              15% |
+| Steering and interruption              |              15% |
+| Tool and file-change visibility        |              15% |
+| Worktree and working-directory control |              10% |
+| Local authentication fit               |              10% |
+| Integration stability and versioning   |              10% |
+| Structured output and usage reporting  |               5% |
 
 Select the runtime that produces the strongest controllable MVP, not necessarily the one with the largest feature list.
 
@@ -1270,7 +1274,9 @@ interface RuntimeAdapter {
   readonly version: string;
 
   getCapabilities(): Promise<RuntimeCapabilities>;
-  validateConfiguration(input: RuntimeConfiguration): Promise<ConfigurationResult>;
+  validateConfiguration(
+    input: RuntimeConfiguration,
+  ): Promise<ConfigurationResult>;
   createSession(input: CreateSessionInput): Promise<RuntimeSession>;
   startTask(input: StartTaskInput): Promise<RuntimeTaskHandle>;
   steer?(input: SteerTaskInput): Promise<void>;
@@ -1278,7 +1284,9 @@ interface RuntimeAdapter {
   respondToApproval?(input: ApprovalDecisionInput): Promise<void>;
   reconcile(input: ReconcileSessionInput): Promise<ReconciliationResult>;
   disposeSession(input: DisposeSessionInput): Promise<void>;
-  events(input: RuntimeEventSubscription): AsyncIterable<NormalizedRuntimeEvent>;
+  events(
+    input: RuntimeEventSubscription,
+  ): AsyncIterable<NormalizedRuntimeEvent>;
 }
 ```
 
@@ -1823,12 +1831,12 @@ Do not copy the reference layout or branding. Apply the qualities to an operatio
 
 Recommended capability categories:
 
-| Category | Accent | Typical use |
-| --- | --- | --- |
-| Interface and frontend | Light blue/cyan | UI tasks, CSS, components, interaction |
-| System and backend | Amber/orange-yellow | APIs, orchestration, data, infrastructure |
-| Verification and intelligence | Purple/pink | Tests, review, security, analysis |
-| Coordinator and cross-cutting | Neutral silver/white | Global plan and user conversation |
+| Category                      | Accent               | Typical use                               |
+| ----------------------------- | -------------------- | ----------------------------------------- |
+| Interface and frontend        | Light blue/cyan      | UI tasks, CSS, components, interaction    |
+| System and backend            | Amber/orange-yellow  | APIs, orchestration, data, infrastructure |
+| Verification and intelligence | Purple/pink          | Tests, review, security, analysis         |
+| Coordinator and cross-cutting | Neutral silver/white | Global plan and user conversation         |
 
 Status is separate:
 
@@ -2567,23 +2575,23 @@ Pause and request direction when:
 
 ## 26. Risks and design responses
 
-| Risk | Early signal | Design response |
-| --- | --- | --- |
-| Visual prototype outruns real state | Status labels are hard-coded or disagree after refresh | Build from events and projections using the simulator first |
-| Runtime dictates the product model | Provider thread objects leak through every module | Translate at one adapter boundary and retain raw metadata separately |
-| Too much architecture before use | Many empty packages and interfaces, no vertical flow | Consolidate until a second implementation proves a boundary |
-| Mega-prompt methodologies | Context preview grows without clear provenance | Typed components, references, deduplication, and budgets |
-| False enforcement claims | UI labels prompt guidance as guaranteed | Display enforcement strength and effective runtime boundary |
-| Excessive agents | Planner defaults to three for every goal | Require an independent deliverable and topology rationale |
-| Repository damage | Agents write in the original tree or cleanup targets broad paths | App-managed worktrees, validated paths, explicit final apply and cleanup |
-| Hidden provider cost | Usage is unavailable or ignored | Capture supported usage; label estimates and unknowns honestly |
-| Event overload | Every terminal byte becomes a persistent UI event | Separate raw diagnostics from meaningful domain events |
-| Non-reproducible runs | Methodology or plan changes in place | Immutable published versions and pinned plan/context digests |
-| Fragile integration | Completion means only that agents stopped | Task checkpoints, dependency order, validations, integration worktree |
-| Local service exposure | Browser pages can call unrestricted localhost endpoints | Loopback binding, session token, origin checks, narrow commands |
-| Stale repository assumptions | Planner acts on a changed base | Pin snapshot/base commit and revalidate before launch/integration |
-| Hard-to-debug recovery | Active state exists only in process memory | Durable events, projections, reconciliation, preserved worktrees |
-| Scope expansion | Marketplace, cloud, and teams enter early | Enforce explicit non-goals and increment exit criteria |
+| Risk                                | Early signal                                                     | Design response                                                          |
+| ----------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Visual prototype outruns real state | Status labels are hard-coded or disagree after refresh           | Build from events and projections using the simulator first              |
+| Runtime dictates the product model  | Provider thread objects leak through every module                | Translate at one adapter boundary and retain raw metadata separately     |
+| Too much architecture before use    | Many empty packages and interfaces, no vertical flow             | Consolidate until a second implementation proves a boundary              |
+| Mega-prompt methodologies           | Context preview grows without clear provenance                   | Typed components, references, deduplication, and budgets                 |
+| False enforcement claims            | UI labels prompt guidance as guaranteed                          | Display enforcement strength and effective runtime boundary              |
+| Excessive agents                    | Planner defaults to three for every goal                         | Require an independent deliverable and topology rationale                |
+| Repository damage                   | Agents write in the original tree or cleanup targets broad paths | App-managed worktrees, validated paths, explicit final apply and cleanup |
+| Hidden provider cost                | Usage is unavailable or ignored                                  | Capture supported usage; label estimates and unknowns honestly           |
+| Event overload                      | Every terminal byte becomes a persistent UI event                | Separate raw diagnostics from meaningful domain events                   |
+| Non-reproducible runs               | Methodology or plan changes in place                             | Immutable published versions and pinned plan/context digests             |
+| Fragile integration                 | Completion means only that agents stopped                        | Task checkpoints, dependency order, validations, integration worktree    |
+| Local service exposure              | Browser pages can call unrestricted localhost endpoints          | Loopback binding, session token, origin checks, narrow commands          |
+| Stale repository assumptions        | Planner acts on a changed base                                   | Pin snapshot/base commit and revalidate before launch/integration        |
+| Hard-to-debug recovery              | Active state exists only in process memory                       | Durable events, projections, reconciliation, preserved worktrees         |
+| Scope expansion                     | Marketplace, cloud, and teams enter early                        | Enforce explicit non-goals and increment exit criteria                   |
 
 ---
 
@@ -2702,23 +2710,23 @@ The proposal must label each choice as a recommended default, explain the reason
 
 ## 31. Requirement-to-implementation traceability
 
-| Product requirement | Primary modules | First proving increment | Required evidence |
-| --- | --- | --- | --- |
-| Safe repository intake | repository, contracts, persistence | Increment 3 | Read-only scan, trust flow, source-linked findings |
-| Instruction assessment | repository, context, client | Increment 3 | Classified fixture and real-repository findings |
-| Reusable methodologies | context, persistence, client | Increment 4 | Draft/publish/select/pin and conflict fixtures |
-| Skill discovery and activation | context, runtime-core, client | Increments 4–5 | Metadata-first catalog and task-level pinning |
-| Explainable task planning | domain, planner integration, client | Increment 5 | Validated single- and multi-task plans with reasons |
-| One-to-three agent execution | domain, runtime-core, runtime-live | Increments 7–8 | Live isolated task and justified concurrent tasks |
-| Task-first visual supervision | client, projections, events | Increment 2, then 7–8 | Simulated and live states render from the same contracts |
-| File-scope and conflict visibility | repository, domain, client | Increments 7–9 | Overlap preflight, violation event, conflict scenario |
-| Permissions and approvals | domain, runtime adapter, client | Increments 1–2, then 7 | Approval fixture and live effective-boundary evidence |
-| Durable recovery | persistence, projections, runtime adapter | Increments 1 and 10 | Replay equality, restart scenario, runtime reconciliation |
-| Deterministic validation | validation, repository, domain | Increments 7–9 | Task and integration validation records |
-| Safe integration | repository, validation, client | Increment 9 | Topological integration and preserved original branch |
-| Reviewable evidence | artifacts, validations, client | Increments 2 and 9 | Provenance, diff, validations, warnings, final actions |
-| Limited Agent and Skill explorer | client, context, runtime-core | Increments 2 and 4 | Active/recommended/dormant capability states |
-| Local history | persistence, projections, client | Increments 2 and 10 | Reopened completed and interrupted runs |
+| Product requirement                | Primary modules                           | First proving increment | Required evidence                                         |
+| ---------------------------------- | ----------------------------------------- | ----------------------- | --------------------------------------------------------- |
+| Safe repository intake             | repository, contracts, persistence        | Increment 3             | Read-only scan, trust flow, source-linked findings        |
+| Instruction assessment             | repository, context, client               | Increment 3             | Classified fixture and real-repository findings           |
+| Reusable methodologies             | context, persistence, client              | Increment 4             | Draft/publish/select/pin and conflict fixtures            |
+| Skill discovery and activation     | context, runtime-core, client             | Increments 4–5          | Metadata-first catalog and task-level pinning             |
+| Explainable task planning          | domain, planner integration, client       | Increment 5             | Validated single- and multi-task plans with reasons       |
+| One-to-three agent execution       | domain, runtime-core, runtime-live        | Increments 7–8          | Live isolated task and justified concurrent tasks         |
+| Task-first visual supervision      | client, projections, events               | Increment 2, then 7–8   | Simulated and live states render from the same contracts  |
+| File-scope and conflict visibility | repository, domain, client                | Increments 7–9          | Overlap preflight, violation event, conflict scenario     |
+| Permissions and approvals          | domain, runtime adapter, client           | Increments 1–2, then 7  | Approval fixture and live effective-boundary evidence     |
+| Durable recovery                   | persistence, projections, runtime adapter | Increments 1 and 10     | Replay equality, restart scenario, runtime reconciliation |
+| Deterministic validation           | validation, repository, domain            | Increments 7–9          | Task and integration validation records                   |
+| Safe integration                   | repository, validation, client            | Increment 9             | Topological integration and preserved original branch     |
+| Reviewable evidence                | artifacts, validations, client            | Increments 2 and 9      | Provenance, diff, validations, warnings, final actions    |
+| Limited Agent and Skill explorer   | client, context, runtime-core             | Increments 2 and 4      | Active/recommended/dormant capability states              |
+| Local history                      | persistence, projections, client          | Increments 2 and 10     | Reopened completed and interrupted runs                   |
 
 This table is a coverage check, not an instruction to organize the code by product feature. A module may satisfy several requirements, and an increment may refine earlier evidence.
 

@@ -6,7 +6,7 @@
 **Version:** 0.3  
 **Last updated:** September 18, 2026  
 **Working title:** TBD. “Orbit” was used only as a temporary interface concept name.  
-**Category:** Visual multi-agent planning, skill intelligence, orchestration, supervision, and integration harness for software work  
+**Category:** Visual multi-agent planning, skill intelligence, orchestration, supervision, and integration harness for software work
 
 ---
 
@@ -82,17 +82,17 @@ Each of these can exist separately elsewhere. The differentiated product is the 
 
 ### 2.3 Current scorecard
 
-| Dimension | Current assessment | Why |
-| --- | ---: | --- |
-| Problem importance | 9/10 | Multi-agent coordination, context control, and trust are real and growing problems. |
-| Visual product potential | 9/10 | Dependencies, activity, impact, and reusable capabilities are naturally visual. |
-| Raw “multi-agent dashboard” differentiation | 4/10 | Major platforms and open-source products already cover much of this. |
-| Differentiation with instruction and skill intelligence | 8.5/10 | Up-front assessment and explainable skill routing are substantially stronger. |
-| Differentiation with methodology profiles | 8.5/10 | Versioned, portable, inspectable context composition is more valuable than basic prompt presets and connects the product's other systems. |
-| Differentiation with impact mapping and run learning | 9/10 | This moves the product from monitoring to decision support. |
-| MVP feasibility | 8/10 | A useful version can be built around one runtime and two to three agents. |
-| Technical complexity at full vision | 9/10 | Reliable execution, cross-provider support, security, and integration are difficult. |
-| Platform-copying risk | High | Providers can add dashboards and graphs. The moat must be deeper than presentation. |
+| Dimension                                               | Current assessment | Why                                                                                                                                       |
+| ------------------------------------------------------- | -----------------: | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Problem importance                                      |               9/10 | Multi-agent coordination, context control, and trust are real and growing problems.                                                       |
+| Visual product potential                                |               9/10 | Dependencies, activity, impact, and reusable capabilities are naturally visual.                                                           |
+| Raw “multi-agent dashboard” differentiation             |               4/10 | Major platforms and open-source products already cover much of this.                                                                      |
+| Differentiation with instruction and skill intelligence |             8.5/10 | Up-front assessment and explainable skill routing are substantially stronger.                                                             |
+| Differentiation with methodology profiles               |             8.5/10 | Versioned, portable, inspectable context composition is more valuable than basic prompt presets and connects the product's other systems. |
+| Differentiation with impact mapping and run learning    |               9/10 | This moves the product from monitoring to decision support.                                                                               |
+| MVP feasibility                                         |               8/10 | A useful version can be built around one runtime and two to three agents.                                                                 |
+| Technical complexity at full vision                     |               9/10 | Reliable execution, cross-provider support, security, and integration are difficult.                                                      |
+| Platform-copying risk                                   |               High | Providers can add dashboards and graphs. The moat must be deeper than presentation.                                                       |
 
 ### 2.4 What is and is not the moat
 
@@ -307,17 +307,17 @@ When I submit a broad feature request, help me:
 
 These weights describe how much each pillar should influence roadmap and product decisions. They total 100.
 
-| Product pillar | Weight | Rationale |
-| --- | ---: | --- |
-| Instruction, methodology, and skill intelligence | 20 | The best opportunity to add value before execution, preserve proven ways of working, and reduce context waste. |
-| Explainable planning and coordination | 18 | Central to trust and the product’s distinctive promise. |
-| Reliable orchestration and integration | 16 | The product fails if parallel work cannot be safely combined. |
-| Visual interaction and comprehension | 15 | The principal experiential differentiator and reason the complexity becomes usable. |
-| Safety, permissions, and reversibility | 12 | Necessary for real repository access and external actions. |
-| Verification and quality evidence | 10 | Prevents “finished” from meaning only that an agent stopped. |
-| Provider and runtime abstraction | 5 | Important strategically, but one adapter is enough for the MVP. |
-| Learning, history, and analytics | 3 | Creates a future data advantage after reliable runs exist. |
-| Marketplace and ecosystem | 1 | Valuable later; dangerous and distracting too early. |
+| Product pillar                                   | Weight | Rationale                                                                                                      |
+| ------------------------------------------------ | -----: | -------------------------------------------------------------------------------------------------------------- |
+| Instruction, methodology, and skill intelligence |     20 | The best opportunity to add value before execution, preserve proven ways of working, and reduce context waste. |
+| Explainable planning and coordination            |     18 | Central to trust and the product’s distinctive promise.                                                        |
+| Reliable orchestration and integration           |     16 | The product fails if parallel work cannot be safely combined.                                                  |
+| Visual interaction and comprehension             |     15 | The principal experiential differentiator and reason the complexity becomes usable.                            |
+| Safety, permissions, and reversibility           |     12 | Necessary for real repository access and external actions.                                                     |
+| Verification and quality evidence                |     10 | Prevents “finished” from meaning only that an agent stopped.                                                   |
+| Provider and runtime abstraction                 |      5 | Important strategically, but one adapter is enough for the MVP.                                                |
+| Learning, history, and analytics                 |      3 | Creates a future data advantage after reliable runs exist.                                                     |
+| Marketplace and ecosystem                        |      1 | Valuable later; dangerous and distracting too early.                                                           |
 
 ### Weight interpretation
 
@@ -333,16 +333,16 @@ These weights describe how much each pillar should influence roadmap and product
 
 ### 7.1 Capabilities becoming baseline
 
-| Capability | Market direction | Product response |
-| --- | --- | --- |
-| Parallel coding agents | Becoming standard | Do not position this alone as unique. |
-| Worktree or branch isolation | Becoming expected | Treat it as required infrastructure. |
-| Custom subagents and roles | Widely available | Improve assignment quality and explainability. |
-| Skills and reusable instructions | Becoming an open ecosystem | Focus on assessment, trust, routing, and measurement. |
-| Unified agent session views | Available in major developer tools | Differentiate through dependency and impact understanding. |
-| Agent chats and logs | Commodity | Convert raw activity into concise evidence and status. |
-| Token/cost analytics | Increasingly common | Connect cost to task value and planning decisions. |
-| Diff review | Expected | Add cross-agent provenance and integration context. |
+| Capability                       | Market direction                   | Product response                                           |
+| -------------------------------- | ---------------------------------- | ---------------------------------------------------------- |
+| Parallel coding agents           | Becoming standard                  | Do not position this alone as unique.                      |
+| Worktree or branch isolation     | Becoming expected                  | Treat it as required infrastructure.                       |
+| Custom subagents and roles       | Widely available                   | Improve assignment quality and explainability.             |
+| Skills and reusable instructions | Becoming an open ecosystem         | Focus on assessment, trust, routing, and measurement.      |
+| Unified agent session views      | Available in major developer tools | Differentiate through dependency and impact understanding. |
+| Agent chats and logs             | Commodity                          | Convert raw activity into concise evidence and status.     |
+| Token/cost analytics             | Increasingly common                | Connect cost to task value and planning decisions.         |
+| Diff review                      | Expected                           | Add cross-agent provenance and integration context.        |
 
 ### 7.2 Platform encroachment
 
@@ -490,15 +490,15 @@ Do not rescan the entire repository before every prompt. Store content hashes an
 
 Each instruction should be classified across these dimensions:
 
-| Dimension | Examples |
-| --- | --- |
-| Scope | User, organization, repository, directory, language, task, lifecycle stage |
-| Type | Fact, constraint, procedure, style rule, safety rule, validation rule, preference |
-| Activation | Always, file match, task match, explicit invocation, approval-gated |
-| Authority | User, organization, repository maintainer, third party |
-| Freshness | Current, uncertain, stale, contradicted |
-| Executability | Descriptive only, command, script, workflow |
-| Risk | Read-only, repository write, command execution, network, secret, external side effect |
+| Dimension     | Examples                                                                              |
+| ------------- | ------------------------------------------------------------------------------------- |
+| Scope         | User, organization, repository, directory, language, task, lifecycle stage            |
+| Type          | Fact, constraint, procedure, style rule, safety rule, validation rule, preference     |
+| Activation    | Always, file match, task match, explicit invocation, approval-gated                   |
+| Authority     | User, organization, repository maintainer, third party                                |
+| Freshness     | Current, uncertain, stale, contradicted                                               |
+| Executability | Descriptive only, command, script, workflow                                           |
+| Risk          | Read-only, repository write, command execution, network, secret, external side effect |
 
 ### 9.4 Recommended transformations
 
@@ -597,27 +597,27 @@ Load full instructions only after the skill is selected for a task. Load referen
 
 A proposed scoring model:
 
-| Factor | Weight |
-| --- | ---: |
-| Task relevance | 30% |
-| Trust and provenance | 20% |
-| Evidence of successful validation | 15% |
-| Runtime and repository compatibility | 15% |
-| Maintenance and freshness | 10% |
-| Non-duplication with active skills | 5% |
-| Estimated context and execution cost | 5% |
+| Factor                               | Weight |
+| ------------------------------------ | -----: |
+| Task relevance                       |    30% |
+| Trust and provenance                 |    20% |
+| Evidence of successful validation    |    15% |
+| Runtime and repository compatibility |    15% |
+| Maintenance and freshness            |    10% |
+| Non-duplication with active skills   |     5% |
+| Estimated context and execution cost |     5% |
 
 The score should be explainable. The user should be able to see why a lower-trust but highly relevant skill was not selected automatically.
 
 ### 10.4 Trust tiers
 
-| Tier | Description | Default behavior |
-| --- | --- | --- |
-| A | Built-in or organization-approved | May be suggested and activated according to policy. |
-| B | Repository-local and version-controlled | May be activated after repository trust is established. |
-| C | Signed or reviewed third-party skill | Show provenance and request installation approval. |
-| D | Unverified third-party skill | Inspect in sandbox; never auto-install or execute scripts. |
-| Blocked | Known unsafe, incompatible, or policy-violating | Do not activate; explain why. |
+| Tier    | Description                                     | Default behavior                                           |
+| ------- | ----------------------------------------------- | ---------------------------------------------------------- |
+| A       | Built-in or organization-approved               | May be suggested and activated according to policy.        |
+| B       | Repository-local and version-controlled         | May be activated after repository trust is established.    |
+| C       | Signed or reviewed third-party skill            | Show provenance and request installation approval.         |
+| D       | Unverified third-party skill                    | Inspect in sandbox; never auto-install or execute scripts. |
+| Blocked | Known unsafe, incompatible, or policy-violating | Do not activate; explain why.                              |
 
 ### 10.5 Third-party skill review
 
@@ -693,21 +693,21 @@ Recommended naming:
 
 ### 10A.2 What a methodology contains
 
-| Component | Purpose | Example | Default behavior |
-| --- | --- | --- | --- |
-| Identity | Makes the method understandable and reusable | Title, description, owner, tags, version | Always visible |
-| Purpose and applicability | Defines when it should be recommended | Website, product discovery, production coding, deployment | Evaluated before session start |
-| Prompt-handling policy | Defines how the system should interpret and clarify requests | Ask for audience and conversion goal before designing | Runs during intake and planning |
-| Hard rules | Defines requirements that must not be violated | Never deploy without approval; no horizontal overflow at 320px | Enforce deterministically where possible |
-| Soft principles | Guides judgment without pretending to be mandatory | Prefer minimal diffs; explain important tradeoffs | May yield to explicit task needs |
-| Vibe | Captures aesthetic, tonal, and experiential intent | Dark, spacious, editorial, restrained neon | Used by relevant creative tasks only |
-| Skill references | Attaches versioned procedures without duplicating them | Accessibility review, responsive design, release checklist | Loaded only when activated |
-| Agent and model policy | Defines preferred worker capabilities | Strong reasoning for architecture; fast model for mechanical checks | Applied during assignment |
-| Tool and permission policy | Defines allowed or gated actions | Browser allowed; production writes require approval | Enforced by the permission engine |
-| Output contract | Defines expected deliverables and format | Implementation, test evidence, decision log | Added to task contracts |
-| Validators | Defines objective completion evidence | Typecheck, unit tests, screenshots at 320/768/1440 | Required before completion |
-| Examples and anti-examples | Clarifies ambiguous concepts such as “premium” or “minimal” | Approved reference and a rejected visual treatment | Loaded only for relevant tasks |
-| Provenance | Explains where each component came from | User-authored, repository-derived, organization-approved | Always inspectable |
+| Component                  | Purpose                                                      | Example                                                             | Default behavior                         |
+| -------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------- | ---------------------------------------- |
+| Identity                   | Makes the method understandable and reusable                 | Title, description, owner, tags, version                            | Always visible                           |
+| Purpose and applicability  | Defines when it should be recommended                        | Website, product discovery, production coding, deployment           | Evaluated before session start           |
+| Prompt-handling policy     | Defines how the system should interpret and clarify requests | Ask for audience and conversion goal before designing               | Runs during intake and planning          |
+| Hard rules                 | Defines requirements that must not be violated               | Never deploy without approval; no horizontal overflow at 320px      | Enforce deterministically where possible |
+| Soft principles            | Guides judgment without pretending to be mandatory           | Prefer minimal diffs; explain important tradeoffs                   | May yield to explicit task needs         |
+| Vibe                       | Captures aesthetic, tonal, and experiential intent           | Dark, spacious, editorial, restrained neon                          | Used by relevant creative tasks only     |
+| Skill references           | Attaches versioned procedures without duplicating them       | Accessibility review, responsive design, release checklist          | Loaded only when activated               |
+| Agent and model policy     | Defines preferred worker capabilities                        | Strong reasoning for architecture; fast model for mechanical checks | Applied during assignment                |
+| Tool and permission policy | Defines allowed or gated actions                             | Browser allowed; production writes require approval                 | Enforced by the permission engine        |
+| Output contract            | Defines expected deliverables and format                     | Implementation, test evidence, decision log                         | Added to task contracts                  |
+| Validators                 | Defines objective completion evidence                        | Typecheck, unit tests, screenshots at 320/768/1440                  | Required before completion               |
+| Examples and anti-examples | Clarifies ambiguous concepts such as “premium” or “minimal”  | Approved reference and a rejected visual treatment                  | Loaded only for relevant tasks           |
+| Provenance                 | Explains where each component came from                      | User-authored, repository-derived, organization-approved            | Always inspectable                       |
 
 ### 10A.3 Rule classes must remain distinct
 
@@ -816,12 +816,12 @@ Without these capabilities, advanced users will treat the feature as a beginner-
 
 ### 10A.9 Complexity and value audit
 
-| Implementation level | Build complexity | Broad-user value | Advanced-user value | Assessment |
-| --- | ---: | ---: | ---: | --- |
-| Saved text prompt with a title | 2/10 | 5/10 | 3/10 | Useful prototype, weak product layer |
-| Structured reusable methodology | 5/10 | 8/10 | 7/10 | Strong early feature |
-| Composable, versioned methodology compiler | 8/10 | 9/10 | 9.5/10 | Recommended long-term core |
-| Cross-provider export, policy enforcement, and evaluations | 9/10 | 8/10 | 10/10 | Powerful moat, later phases |
+| Implementation level                                       | Build complexity | Broad-user value | Advanced-user value | Assessment                           |
+| ---------------------------------------------------------- | ---------------: | ---------------: | ------------------: | ------------------------------------ |
+| Saved text prompt with a title                             |             2/10 |             5/10 |                3/10 | Useful prototype, weak product layer |
+| Structured reusable methodology                            |             5/10 |             8/10 |                7/10 | Strong early feature                 |
+| Composable, versioned methodology compiler                 |             8/10 |             9/10 |              9.5/10 | Recommended long-term core           |
+| Cross-provider export, policy enforcement, and evaluations |             9/10 |             8/10 |               10/10 | Powerful moat, later phases          |
 
 Overall judgment:
 
@@ -864,15 +864,15 @@ prompt_policy:
   clarify_when: [audience, conversion_goal, required_pages]
 hard_rules:
   - id: mobile-overflow
-    requirement: "No horizontal overflow at 320px"
+    requirement: 'No horizontal overflow at 320px'
     enforcement: visual-test
 preferences:
-  visual_tone: "dark, spacious, editorial, restrained neon"
+  visual_tone: 'dark, spacious, editorial, restrained neon'
 skills:
   - responsive-design@2
   - accessibility-review@1
 validators:
-  - "npm run typecheck"
+  - 'npm run typecheck'
   - browser_widths: [320, 768, 1440]
 ```
 
@@ -1003,10 +1003,7 @@ Each executable task should include:
       "responsive-design",
       "accessibility-review"
     ],
-    "allowedFiles": [
-      "src/components/checkout/**",
-      "tests/checkout/**"
-    ],
+    "allowedFiles": ["src/components/checkout/**", "tests/checkout/**"],
     "dependsOn": ["pricing-contract"],
     "produces": ["checkout-summary-component", "ui-test-evidence"],
     "unblocks": ["checkout-integration-test"],
@@ -1015,10 +1012,7 @@ Each executable task should include:
       "Keyboard navigation completes the flow",
       "Displayed totals match the pricing contract"
     ],
-    "validation": [
-      "npm run test -- checkout",
-      "npm run typecheck"
-    ],
+    "validation": ["npm run test -- checkout", "npm run typecheck"],
     "permissionProfile": "repo-write-scoped-no-network",
     "risk": "medium"
   }
@@ -1141,14 +1135,14 @@ Patterns not to copy directly:
 
 The exact palette remains subject to visual prototyping. Initial semantic direction:
 
-| Color family | Primary meaning | Example uses |
-| --- | --- | --- |
-| Light blue/cyan | Experience and interface work | UI, CSS, frontend, design-system skills |
-| Amber/orange-yellow | Systems and implementation | Backend, API, infrastructure, active approval action |
-| Purple/pink | Assurance and analysis | Testing, review, security, research |
-| Green | Successful system state | Completed validation, healthy integration |
-| Red/coral | Failure or destructive risk | Failed checks, permission denial, conflict |
-| Neutral gray/navy | Structure and inactive state | Dormant agents, graph edges, background panels |
+| Color family        | Primary meaning               | Example uses                                         |
+| ------------------- | ----------------------------- | ---------------------------------------------------- |
+| Light blue/cyan     | Experience and interface work | UI, CSS, frontend, design-system skills              |
+| Amber/orange-yellow | Systems and implementation    | Backend, API, infrastructure, active approval action |
+| Purple/pink         | Assurance and analysis        | Testing, review, security, research                  |
+| Green               | Successful system state       | Completed validation, healthy integration            |
+| Red/coral           | Failure or destructive risk   | Failed checks, permission denial, conflict           |
+| Neutral gray/navy   | Structure and inactive state  | Dormant agents, graph edges, background panels       |
 
 Category color and status color must be separate. A frontend task remains blue whether it is running or blocked; status is conveyed through icon, border/halo pattern, label, and motion.
 
@@ -1199,18 +1193,18 @@ Recommended transitions should generally remain between 150 and 300 milliseconds
 
 ### 13.7 Visual encoding rules
 
-| Property | Meaning |
-| --- | --- |
-| Position | Capability cluster or dependency layout |
-| Color | Stable task/capability category |
-| Halo | Currently active |
-| Opacity | Dormant or unavailable |
-| Dashed outer ring | Recommended but not active/installed |
-| Solid outer ring | Selected |
-| Size in atlas | One selected historical metric only |
-| Edge direction | Dependency or artifact flow |
-| Edge animation | A real current handoff |
-| Warning icon | Risk or required decision |
+| Property          | Meaning                                 |
+| ----------------- | --------------------------------------- |
+| Position          | Capability cluster or dependency layout |
+| Color             | Stable task/capability category         |
+| Halo              | Currently active                        |
+| Opacity           | Dormant or unavailable                  |
+| Dashed outer ring | Recommended but not active/installed    |
+| Solid outer ring  | Selected                                |
+| Size in atlas     | One selected historical metric only     |
+| Edge direction    | Dependency or artifact flow             |
+| Edge animation    | A real current handoff                  |
+| Warning icon      | Risk or required decision               |
 
 Never encode several unrelated metrics into node size. If the atlas supports “runs,” “cost,” or “success rate,” the user should choose one metric and see the current choice clearly.
 
@@ -1712,13 +1706,13 @@ This keeps the coordinator context compact.
 
 ### 19.3 Memory levels
 
-| Level | Content | Default retention |
-| --- | --- | --- |
-| Task | Temporary working state | Run or task lifetime |
-| Run | Plan, events, evidence, decisions | Project history |
-| Project | Approved instructions, methodology defaults, skill choices, architecture facts | Persistent and reviewable |
-| User | Personal preferences, methodologies, and reusable skills | Explicitly controlled |
-| Organization | Approved policies, methodology baselines, and skill catalog | Administrator controlled |
+| Level        | Content                                                                        | Default retention         |
+| ------------ | ------------------------------------------------------------------------------ | ------------------------- |
+| Task         | Temporary working state                                                        | Run or task lifetime      |
+| Run          | Plan, events, evidence, decisions                                              | Project history           |
+| Project      | Approved instructions, methodology defaults, skill choices, architecture facts | Persistent and reviewable |
+| User         | Personal preferences, methodologies, and reusable skills                       | Explicitly controlled     |
+| Organization | Approved policies, methodology baselines, and skill catalog                    | Administrator controlled  |
 
 Do not silently promote agent observations into durable project memory. Proposed memory should be reviewed or supported by deterministic evidence.
 
@@ -1840,18 +1834,18 @@ Expose compact metadata initially. Load full schemas only when relevant if suppo
 
 ### 21.3 Recommended defaults
 
-| Action | Default |
-| --- | --- |
-| Read approved repository | Allowed after repository trust |
-| Write within approved task scope | Allowed after plan approval |
-| Write outside task scope | Pause and request approval |
-| Run known validation commands | Allowed |
-| Install or update dependency | Approval unless pre-approved in plan |
-| Read external documentation | Allowed under network policy |
-| Send external message or create ticket | Always approval-gated initially |
-| Deploy, merge, push, or publish | Explicit approval |
-| Access secret | Brokered, task-specific, never displayed |
-| Destructive command | Explicit confirmation and recoverability check |
+| Action                                 | Default                                        |
+| -------------------------------------- | ---------------------------------------------- |
+| Read approved repository               | Allowed after repository trust                 |
+| Write within approved task scope       | Allowed after plan approval                    |
+| Write outside task scope               | Pause and request approval                     |
+| Run known validation commands          | Allowed                                        |
+| Install or update dependency           | Approval unless pre-approved in plan           |
+| Read external documentation            | Allowed under network policy                   |
+| Send external message or create ticket | Always approval-gated initially                |
+| Deploy, merge, push, or publish        | Explicit approval                              |
+| Access secret                          | Brokered, task-specific, never displayed       |
+| Destructive command                    | Explicit confirmation and recoverability check |
 
 ### 21.4 Skill sandboxing
 
@@ -2223,11 +2217,11 @@ Do not select graph technology solely for attractive force-directed animation. E
 
 Classify build guidance into three levels:
 
-| Level | Meaning | Builder freedom |
-| --- | --- | --- |
-| Product invariant | Required for the product to be safe, coherent, or testable | May change implementation, not the protected outcome |
-| Recommended default | Best current starting point with stated rationale | May replace when an alternative better fits the codebase and passes validation |
-| Open hypothesis | Product or technical assumption still being tested | Expected to change as evidence arrives |
+| Level               | Meaning                                                    | Builder freedom                                                                |
+| ------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Product invariant   | Required for the product to be safe, coherent, or testable | May change implementation, not the protected outcome                           |
+| Recommended default | Best current starting point with stated rationale          | May replace when an alternative better fits the codebase and passes validation |
+| Open hypothesis     | Product or technical assumption still being tested         | Expected to change as evidence arrives                                         |
 
 Examples of product invariants include preserving run state, preventing silent methodology mutation, surfacing permission expansion, and attaching evidence to completion. TypeScript, a specific graph library, a directory layout, or a particular state-management package are recommended choices rather than product invariants.
 
@@ -2498,27 +2492,27 @@ Scores use 1–5, where 5 is highest. Priority reflects the recommended order, n
 - **P2:** Important expansion, team, or governance capability.
 - **P3:** Deliberately deferred until usage proves the need.
 
-| Feature | User impact | Differentiation | Effort | Risk | Priority |
-| --- | ---: | ---: | ---: | ---: | --- |
-| Instruction assessment | 5 | 5 | 3 | 2 | P0 |
-| Structured methodology profiles | 5 | 5 | 3 | 2 | P0 |
-| Methodology composition and context preview | 5 | 5 | 4 | 3 | P0 foundation, expand through V1 |
-| Explainable task graph | 5 | 5 | 3 | 2 | P0 |
-| Why-this-agent explanations | 5 | 5 | 2 | 2 | P0 |
-| File ownership and worktrees | 5 | 3 | 4 | 4 | P0 |
-| Task-specific skill routing | 5 | 5 | 4 | 3 | P0 |
-| Structured event stream | 5 | 4 | 4 | 3 | P0 |
-| Acceptance evidence | 5 | 4 | 3 | 2 | P0 |
-| Impact mapping | 5 | 5 | 5 | 4 | P0 foundation, expand through V1 |
-| Agent/skill atlas | 4 | 4 | 3 | 2 | P1 |
-| Cost and context analytics | 4 | 3 | 3 | 2 | P1 |
-| Run learning | 5 | 5 | 5 | 4 | P1 foundation, mature later |
-| Multi-provider support | 4 | 4 | 5 | 4 | P1 after one deep adapter |
-| Cross-provider methodology portability | 4 | 5 | 5 | 4 | P2 after one deep export path |
-| Curated skill catalog | 4 | 4 | 3 | 3 | P1 |
-| Public marketplace | 3 | 2 | 5 | 5 | P3 |
-| Enterprise governance | 4 | 3 | 5 | 4 | P2 |
-| Mobile supervision | 2 | 2 | 4 | 2 | P3 |
+| Feature                                     | User impact | Differentiation | Effort | Risk | Priority                         |
+| ------------------------------------------- | ----------: | --------------: | -----: | ---: | -------------------------------- |
+| Instruction assessment                      |           5 |               5 |      3 |    2 | P0                               |
+| Structured methodology profiles             |           5 |               5 |      3 |    2 | P0                               |
+| Methodology composition and context preview |           5 |               5 |      4 |    3 | P0 foundation, expand through V1 |
+| Explainable task graph                      |           5 |               5 |      3 |    2 | P0                               |
+| Why-this-agent explanations                 |           5 |               5 |      2 |    2 | P0                               |
+| File ownership and worktrees                |           5 |               3 |      4 |    4 | P0                               |
+| Task-specific skill routing                 |           5 |               5 |      4 |    3 | P0                               |
+| Structured event stream                     |           5 |               4 |      4 |    3 | P0                               |
+| Acceptance evidence                         |           5 |               4 |      3 |    2 | P0                               |
+| Impact mapping                              |           5 |               5 |      5 |    4 | P0 foundation, expand through V1 |
+| Agent/skill atlas                           |           4 |               4 |      3 |    2 | P1                               |
+| Cost and context analytics                  |           4 |               3 |      3 |    2 | P1                               |
+| Run learning                                |           5 |               5 |      5 |    4 | P1 foundation, mature later      |
+| Multi-provider support                      |           4 |               4 |      5 |    4 | P1 after one deep adapter        |
+| Cross-provider methodology portability      |           4 |               5 |      5 |    4 | P2 after one deep export path    |
+| Curated skill catalog                       |           4 |               4 |      3 |    3 | P1                               |
+| Public marketplace                          |           3 |               2 |      5 |    5 | P3                               |
+| Enterprise governance                       |           4 |               3 |      5 |    4 | P2                               |
+| Mobile supervision                          |           2 |               2 |      4 |    2 | P3                               |
 
 ---
 
@@ -2868,7 +2862,7 @@ Use this checklist when considering any new feature:
 **Skill:** A reusable package of instructions and optional scripts, references, templates, or assets.  
 **Task:** A durable, reviewable unit of work with a deliverable and completion evidence.  
 **Topology:** The arrangement of single agents, subagents, teams, dependencies, and workflows used for a run.  
-**Worktree:** An isolated Git working directory associated with a branch or commit.  
+**Worktree:** An isolated Git working directory associated with a branch or commit.
 
 ---
 
