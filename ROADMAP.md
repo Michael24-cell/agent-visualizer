@@ -214,7 +214,9 @@ The repository is already public, so these apply now.
       `docs/archive/`.
 - [ ] **GitHub settings**: description, topics, secret scanning, push
       protection and Dependabot. All are empty or off.
-- [ ] **SECURITY.md and CONTRIBUTING.md**, short.
+- [x] **SECURITY.md and CONTRIBUTING.md**, short. Reporting goes through
+      GitHub's private vulnerability reporting, which still has to be
+      switched on in the repository settings.
 
 ## 5. Release
 
